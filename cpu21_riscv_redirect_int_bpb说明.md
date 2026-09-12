@@ -18,6 +18,7 @@
 - CSRRSI、CSRRCI，以及 CSRRW：支持 CSR 地址 `0x004`（`ustatus`）和 `0x041`（`uepc`）。立即数为 `IR[19:15]` 的零扩展值，并按 RISC-V 规则把旧 CSR 值写回 `rd`；这覆盖任务书中的 `csrrsi s6,0x41,0` 和 `csrrw zero,0x41,s6` 用法。
 - `ecall`：`a7 == 34` 时把 `a0` 锁存到 `led_data_o`；否则置 `halted_o`，直到 `go_i` 为高。
 - `sw` 和 `sb`：输出 `data_wstrb_o`，支持按字节写入。
+- `lui`：加载高位立即数，`rd = imm[31:12] << 12`（按需求补充的扩展指令，标准 opcode `0x37`）。
 
 ## 指令编码
 
@@ -28,6 +29,7 @@
 | ------------------------------ | -----: | --------------------------------------- |
 | R 型                           | `0x0c` | add/sub/and/or/xor/slt/sltu/sll/srl/sra |
 | I 型 ALU                       | `0x04` | addi/andi/ori/xori/slti/slli/srli/srai  |
+| `lui`（扩展）                  | `0x0d` | 加载高位立即数，`rd = imm[31:12] << 12` |
 | `lw`                           | `0x00` | `funct3=010`                            |
 | `sw` / `sb`                    | `0x08` | `funct3=010` / `000`                    |
 | `beq` / `bne` / `blt` / `bltu` | `0x18` | `funct3=000` / `001` / `100` / `110`    |

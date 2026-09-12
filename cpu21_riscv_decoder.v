@@ -47,6 +47,8 @@ module cpu21_riscv_decoder (
   localparam OP_BRANCH = 5'h18;
   localparam OP_JAL = 5'h1b;
   localparam OP_SYS = 5'h1c;
+  // LUI 为扩展指令（标准 RISC-V opcode 0x37 -> IR[6:2]=0x0d）。
+  localparam OP_LUI = 5'h0d;
 
   localparam ALU_SLL = 4'd0;
   localparam ALU_SRA = 4'd1;
@@ -60,6 +62,7 @@ module cpu21_riscv_decoder (
   localparam ALU_XOR = 4'd9;
   localparam ALU_SLT = 4'd11;
   localparam ALU_SLTU = 4'd12;
+  localparam ALU_PASSB = 4'd15;  // LUI：直接输出 B 端（立即数）
 
   wire [4:0] opcode = ir_i[6:2];
   wire [2:0] funct3 = ir_i[14:12];
@@ -141,6 +144,16 @@ module cpu21_riscv_decoder (
           3'b111: alu_op_o = ALU_AND;  // andi：立即数与
           default: reg_write_o = 1'b0;
         endcase
+      end
+
+      // 加载高位立即数 lui：rd = imm[31:12] << 12。
+      // 不读寄存器；用 ALU_SRC 选立即数，ALU 直通 B 端输出。
+      OP_LUI: begin
+        reg_write_o = 1'b1;
+        alu_src_o   = 1'b1;
+        alu_op_o    = ALU_PASSB;
+        imm_o       = {ir_i[31:12], 12'b0};
+        wb_sel_o    = 3'd0;
       end
 
       // 加载指令，当前仅支持 lw（funct3=010）。

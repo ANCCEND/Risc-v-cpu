@@ -27,6 +27,7 @@ module cpu21_riscv_alu (
   localparam ALU_NOR = 4'd10;
   localparam ALU_SLT = 4'd11;
   localparam ALU_SLTU = 4'd12;
+  localparam ALU_PASSB = 4'd15;  // 直接输出 B 端（供 LUI 使用）
   reg [63:0] mult_result;
 
   always @* begin
@@ -52,6 +53,7 @@ module cpu21_riscv_alu (
       ALU_NOR:  result = ~(a | b);
       ALU_SLT:  result = ($signed(a) < $signed(b)) ? 32'd1 : 32'd0;
       ALU_SLTU: result = (a < b) ? 32'd1 : 32'd0;
+      ALU_PASSB: result = b;
       default:  result = 32'b0;
     endcase
   end
