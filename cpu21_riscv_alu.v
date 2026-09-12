@@ -32,8 +32,8 @@ module cpu21_riscv_alu (
   localparam ALU_MULHSU = 4'd14;
   localparam ALU_PASSB = 4'd15;  // 直接输出 B 端（供 LUI 使用）
   reg        [63:0] mult_result;  // 无符号 32x32 乘积
-  reg signed [63:0] mult_ss;      // 有符号 x 有符号
-  reg signed [63:0] mult_su;      // 有符号 x 无符号
+  reg signed [63:0] mult_ss;  // 有符号 x 有符号
+  reg signed [63:0] mult_su;  // 有符号 x 无符号
 
   always @* begin
     mult_result = a * b;
@@ -57,8 +57,10 @@ module cpu21_riscv_alu (
       ALU_AND: result = a & b;
       ALU_OR: result = a | b;
       ALU_XOR: result = a ^ b;
-      ALU_NOR: result = ~(a | b);      ALU_MULH:   result = mult_ss[63:32];
-      ALU_MULHSU: result = mult_su[63:32];      ALU_SLT: result = ($signed(a) < $signed(b)) ? 32'd1 : 32'd0;
+      ALU_NOR: result = ~(a | b);
+      ALU_MULH: result = mult_ss[63:32];
+      ALU_MULHSU: result = mult_su[63:32];
+      ALU_SLT: result = ($signed(a) < $signed(b)) ? 32'd1 : 32'd0;
       ALU_SLTU: result = (a < b) ? 32'd1 : 32'd0;
       ALU_PASSB: result = b;
       default: result = 32'b0;

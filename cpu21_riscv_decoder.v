@@ -115,14 +115,14 @@ module cpu21_riscv_decoder (
         // （funct3=111 形式）。mulhu 与 remu 都取 ALU 的 result2（wb_sel=3）。
         if (funct7 == 7'b0000001) begin
           case (funct3)
-            3'b000:  alu_op_o = ALU_MUL;     // mul：无符号乘积低 32 位
-            3'b001:  alu_op_o = ALU_MULH;    // mulh：有符号乘积高 32 位
+            3'b000:  alu_op_o = ALU_MUL;  // mul：无符号乘积低 32 位
+            3'b001:  alu_op_o = ALU_MULH;  // mulh：有符号乘积高 32 位
             3'b010:  alu_op_o = ALU_MULHSU;  // mulhsu：有符号 x 无符号高 32 位
-            3'b011: begin                    // mulhu：无符号乘积高 32 位
+            3'b011: begin  // mulhu：无符号乘积高 32 位
               alu_op_o = ALU_MUL;
               wb_sel_o = 3'd3;
             end
-            3'b111: begin                    // remu（课程约定）：取余数
+            3'b111: begin  // remu（课程约定）：取余数
               alu_op_o = ALU_DIVU;
               wb_sel_o = 3'd3;
             end
@@ -213,8 +213,7 @@ module cpu21_riscv_decoder (
           bgeu_o     = (funct3 == 3'b111);
           // 有符号比较用 ALU_SLT、无符号比较用 ALU_SLTU，相等/不等用减法；
           // 分支是否成立由 EX 级的分支裁决单元决定，这里只与真值表保持一致。
-          alu_op_o   = (blt_o || bge_o) ? ALU_SLT :
-                       ((bltu_o || bgeu_o) ? ALU_SLTU : ALU_SUB);
+          alu_op_o   = (blt_o || bge_o) ? ALU_SLT : ((bltu_o || bgeu_o) ? ALU_SLTU : ALU_SUB);
           imm_o      = {{19{ir_i[31]}}, ir_i[31], ir_i[7], ir_i[30:25], ir_i[11:8], 1'b0};
         end
       end

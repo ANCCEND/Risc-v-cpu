@@ -27,18 +27,18 @@
 表中的 `opcode` 是控制器使用的五位字段 `IR[6:2]`，不是包含最低两位的 7 位原始 opcode。
 因此它与标准 RISC-V 指令的低 7 位 opcode 相差右移两位。
 
-| 指令类别                       | opcode | 说明                                    |
-| ------------------------------ | -----: | --------------------------------------- |
-| R 型                           | `0x0c` | add/sub/and/or/xor/slt/sltu/sll/srl/sra |
-| M 扩展（R 型）                 | `0x0c` | `funct7=0000001`：mul/mulh/mulhsu/mulhu（另有课程约定的 remu，`funct3=111`） |
-| I 型 ALU                       | `0x04` | addi/andi/ori/xori/slti/sltiu/slli/srli/srai |
-| `lui`（扩展）                  | `0x0d` | 加载高位立即数，`rd = imm[31:12] << 12` |
-| `lw`                           | `0x00` | `funct3=010`                            |
-| `sw` / `sb`                    | `0x08` | `funct3=010` / `000`                    |
-| `beq` / `bne` / `blt` / `bge` / `bltu` / `bgeu` | `0x18` | `funct3=000` / `001` / `100` / `101` / `110` / `111` |
-| `jal`                          | `0x1b` | J 型立即数                              |
-| `jalr`                         | `0x19` | `funct3=000`                            |
-| 系统类                         | `0x1c` | `ecall`、`URET`、CSRRSI、CSRRCI         |
+| 指令类别                                        | opcode | 说明                                                                         |
+| ----------------------------------------------- | -----: | ---------------------------------------------------------------------------- |
+| R 型                                            | `0x0c` | add/sub/and/or/xor/slt/sltu/sll/srl/sra                                      |
+| M 扩展（R 型）                                  | `0x0c` | `funct7=0000001`：mul/mulh/mulhsu/mulhu（另有课程约定的 remu，`funct3=111`） |
+| I 型 ALU                                        | `0x04` | addi/andi/ori/xori/slti/sltiu/slli/srli/srai                                 |
+| `lui`（扩展）                                   | `0x0d` | 加载高位立即数，`rd = imm[31:12] << 12`                                      |
+| `lw`                                            | `0x00` | `funct3=010`                                                                 |
+| `sw` / `sb`                                     | `0x08` | `funct3=010` / `000`                                                         |
+| `beq` / `bne` / `blt` / `bge` / `bltu` / `bgeu` | `0x18` | `funct3=000` / `001` / `100` / `101` / `110` / `111`                         |
+| `jal`                                           | `0x1b` | J 型立即数                                                                   |
+| `jalr`                                          | `0x19` | `funct3=000`                                                                 |
+| 系统类                                          | `0x1c` | `ecall`、`URET`、CSRRSI、CSRRCI                                              |
 
 `ecall` 和 `URET` 都是 `opcode=0x1c、funct3=0`，由 `IR[21]` 区分：
 `IR[21]=0` 是 `ecall`，`IR[21]=1` 是 `URET`。这一点来自原控制器中的 `IR21` 分支逻辑。

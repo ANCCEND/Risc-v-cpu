@@ -34,9 +34,9 @@ module cpu21_riscv_branch_unit (
     output wire [31:0] redirect_pc_o
 );
   // 比较结果预先算好，避免表达式过长被自动换行拆散。
-  wire lt_signed   = $signed(src1_i) <  $signed(src2_i);
-  wire ge_signed   = $signed(src1_i) >= $signed(src2_i);
-  wire lt_unsigned = src1_i <  src2_i;
+  wire lt_signed = $signed(src1_i) < $signed(src2_i);
+  wire ge_signed = $signed(src1_i) >= $signed(src2_i);
+  wire lt_unsigned = src1_i < src2_i;
   wire ge_unsigned = src1_i >= src2_i;
 
   // 条件分支裁决：beq 相等、bne 不等、blt/bge 有符号比较、bltu/bgeu 无符号比较。
