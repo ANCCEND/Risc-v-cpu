@@ -1,20 +1,18 @@
-// Compile together with cpu21_riscv_redirect_int_bpb.v.
-// Example:
-//   iverilog -g2012 -o cpu21_sim cpu21_riscv_redirect_int_bpb.v tb_cpu21_riscv_redirect_int_bpb.v
+// 与 RTL 文件（cpu21_riscv_*.v、cpu21_bpb_8.v）一起编译。
+// 示例：
+//   iverilog -g2012 -o cpu21_sim cpu21_*.v tb_cpu21_riscv_redirect_int_bpb.v
 //   vvp cpu21_sim
-// The simulation writes cpu21_riscv_redirect_int_bpb.vcd for GTKWave.
+// 仿真会写出 cpu21_riscv_redirect_int_bpb.vcd，可供 GTKWave 查看。
 //
-// The program image is loaded into the ROM model with $readmemh from
-// ROM_FILE.  A failed $readmemh only prints a warning and leaves the memory
-// untouched, so a wrong path used to make the ROM look like all-NOP
-// (0x00000013).  The simulator working directory is not fixed (Vivado xsim
-// runs in <proj>.sim/sim_1/behav/xsim), so this testbench probes a list of
-// candidate paths and reports which one worked.  An explicit path always
-// wins:
+// 程序镜像通过 $readmemh 从 ROM_FILE 载入 ROM 模型。$readmemh 找不到文件时
+// 只会打印警告并保持内存原样，所以路径写错会让 ROM 看起来全是 NOP
+// （0x00000013）。仿真器的工作目录并不固定（Vivado xsim 在
+// <proj>.sim/sim_1/behav/xsim 下运行），因此本测试平台会依次探测若干候选
+// 路径，并报告实际命中的那个。显式给出的路径始终优先：
 //   vvp cpu21_sim +ROM_FILE=<path>            (iverilog/vvp)
 //   xelab ... -generic_top "ROM_FILE=<path>" (Vivado xsim)
 module tb_cpu21_riscv_redirect_int_bpb #(
-    parameter ROM_FILE = "risc-v-benchmark_ccab.hex"
+    parameter ROM_FILE = "cpu21_riscv_redirect_int_bpb_rom.hex"
     // risc-v-benchmark_ccab.hex
     // cpu21_riscv_redirect_int_bpb_rom.hex
     // risc-v-branch-predict.hex
@@ -22,13 +20,12 @@ module tb_cpu21_riscv_redirect_int_bpb #(
   localparam integer ROM_WORDS = 1024;
   localparam integer RAM_WORDS = 1024;
   localparam integer PATH_LEN = 512;
-  // Sentinel that cannot appear as the first ROM word of a RISC-V image.
+  // 哨兵值：不可能出现在 RISC-V 镜像的第一个字中。
   localparam [31:0] EMPTY_ROM_WORD = 32'hFFFF_FFFF;
 
-  // Interrupt entry addresses, shared by the DUT instance and the trace
-  // condition below.  The DUT addresses the ROM with PC[11:2], so these three
-  // entries live at words 43 / 120 / 192 of the program image (the first
-  // "sw ..., 0(sp)" of each handler prologue).
+  // 中断入口地址：DUT 例化与下面的打印条件共用。DUT 用 PC[11:2] 访问 ROM，
+  // 因此这三个入口位于程序镜像的第 43 / 120 / 192 个字（即每个中断处理
+  // 程序开头的第一条 "sw ..., 0(sp)"）。
   localparam [31:0] IRQ1_VECTOR = 32'h0000_30ac;
   localparam [31:0] IRQ2_VECTOR = 32'h0000_31e0;
   localparam [31:0] IRQ3_VECTOR = 32'h0000_3300;
@@ -92,8 +89,8 @@ module tb_cpu21_riscv_redirect_int_bpb #(
       .IRQ1_VECTOR(IRQ1_VECTOR),
       .IRQ2_VECTOR(IRQ2_VECTOR),
       .IRQ3_VECTOR(IRQ3_VECTOR),
-      // The interrupt test program writes MIE only inside its handlers, so
-      // the testbench starts with MIE already set (ustatus[0] = 1).
+      // 中断测试程序只在中断处理程序内部写 MIE，因此测试平台在复位后就让
+      // MIE 有效（ustatus[0] = 1）。
       .USTATUS_INIT(32'h0000_0001)
   ) dut (
       .clk                         (clk),
@@ -142,20 +139,20 @@ module tb_cpu21_riscv_redirect_int_bpb #(
 
   always #5 clk = ~clk;
 
-  // The Logisim ROM uses PC[11:2] as its word address.  This also maps
-  // the three original interrupt vectors to the same ROM entries.
+  // Logisim 的 ROM 以 PC[11:2] 作为字地址；这也让原来的三个中断向量映射到
+  // 相同的 ROM 表项。
   always @* begin
     instr_i = 32'h00000013;
     if (instr_addr_o[11:2] < ROM_WORDS) instr_i = rom[instr_addr_o[11:2]];
   end
 
-  // Asynchronous read model for data memory.
+  // 数据存储器的异步读模型。
   always @* begin
     data_rdata_i = 32'b0;
     if (data_addr_o[11:2] < RAM_WORDS) data_rdata_i = ram[data_addr_o[11:2]];
   end
 
-  // Synchronous write model with byte enables.
+  // 带字节使能的同步写模型。
   always @(posedge clk) begin
     if (!reset && data_we_o && (data_addr_o[11:2] < RAM_WORDS)) begin
       if (data_wstrb_o[0]) ram[data_addr_o[11:2]][7:0] <= data_wdata_o[7:0];
@@ -183,9 +180,8 @@ module tb_cpu21_riscv_redirect_int_bpb #(
     end
   end
 
-  // Try to load the ROM image from "fname".  "loaded" is 1 when the file
-  // existed and contained at least one word.  A sentinel in rom[0] makes a
-  // silent load failure impossible to miss.
+  // 尝试从 "fname" 载入 ROM 镜像。"loaded" 为 1 表示文件存在且至少包含一个
+  // 字。利用 rom[0] 中的哨兵值，可以避免载入失败被静默忽略。
   task load_rom_image;
     input [8*PATH_LEN-1:0] fname;
     output loaded;
@@ -198,7 +194,7 @@ module tb_cpu21_riscv_redirect_int_bpb #(
         rom[0] = EMPTY_ROM_WORD;
         $readmemh(fname, rom);
         if (rom[0] === EMPTY_ROM_WORD) begin
-          // Opened but empty: restore the default NOP fill.
+          // 文件能打开但内容为空：恢复默认的 NOP 填充。
           rom[0] = 32'h0000_0013;
         end else begin
           rom_file_path = fname;
@@ -219,13 +215,12 @@ module tb_cpu21_riscv_redirect_int_bpb #(
     for (i = 0; i < ROM_WORDS; i = i + 1) rom[i] = 32'h00000013;
     for (i = 0; i < RAM_WORDS; i = i + 1) ram[i] = 32'b0;
 
-    // Seed a few words so memory activity is visible in the waveform.
+    // 预置几个字，便于在波形中观察数据存储器的活动。
     ram[1] = 32'h1234_5678;
     ram[2] = 32'h89ab_cdef;
 
-    // Probe the usual locations for the ROM image.  The first readable
-    // candidate wins; failed probes below are harmless (the ROM keeps its
-    // 0x00000013 fill until a real image is found).
+    // 依次探测 ROM 镜像的常见位置，第一个可读的候选文件生效；下面的探测
+    // 失败是无害的（在找到真正的镜像之前，ROM 保持 0x00000013 填充）。
     $display("NOTE: searching for ROM image \"%0s\" ...", ROM_FILE);
 
     rom_loaded = 1'b0;
@@ -246,7 +241,7 @@ module tb_cpu21_riscv_redirect_int_bpb #(
 
     #22 reset = 1'b0;
 
-    // Button-like interrupt pulses.  The DUT synchronizes and latches them.
+    // 模拟按键式的中断脉冲，DUT 内部会同步并锁存它们。
     repeat (80) @(negedge clk);
     irq_i[0] = 1'b1;
     @(negedge clk);
