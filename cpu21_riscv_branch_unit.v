@@ -18,7 +18,9 @@ module cpu21_riscv_branch_unit (
     input  wire        beq_i,
     input  wire        bne_i,
     input  wire        blt_i,
+    input  wire        bge_i,
     input  wire        bltu_i,
+    input  wire        bgeu_i,
     input  wire        jal_i,
     input  wire        jalr_i,
     // IF 级携带过来的预测信息
@@ -31,15 +33,20 @@ module cpu21_riscv_branch_unit (
     output wire        redirect_valid_o,
     output wire [31:0] redirect_pc_o
 );
-  // 条件分支裁决：beq 相等、bne 不等、blt 有符号小于、bltu 无符号小于。
+  // 比较结果预先算好，避免表达式过长被自动换行拆散。
+  wire lt_signed   = $signed(src1_i) <  $signed(src2_i);
+  wire ge_signed   = $signed(src1_i) >= $signed(src2_i);
+  wire lt_unsigned = src1_i <  src2_i;
+  wire ge_unsigned = src1_i >= src2_i;
+
+  // 条件分支裁决：beq 相等、bne 不等、blt/bge 有符号比较、bltu/bgeu 无符号比较。
   assign branch_taken_o = branch_i &&
                             ((beq_i  && (src1_i == src2_i)) ||
                              (bne_i  && (src1_i != src2_i)) ||
-                             (blt_i  && ($signed(
-      src1_i
-  ) < $signed(
-      src2_i
-  ))) || (bltu_i && (src1_i < src2_i)));
+                             (blt_i  && lt_signed) ||
+                             (bge_i  && ge_signed) ||
+                             (bltu_i && lt_unsigned) ||
+                             (bgeu_i && ge_unsigned));
 
   // 跳转目标：jalr 为 (rs1+imm) 且最低位清零；jal 为 PC+imm。
   assign target_o = jalr_i ? ((src1_i + imm_i) & 32'hffff_fffe) : (pc_i + imm_i);

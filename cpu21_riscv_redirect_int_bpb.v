@@ -130,7 +130,9 @@ module cpu21_riscv_redirect_int_bpb #(
   reg idex_beq_q;
   reg idex_bne_q;
   reg idex_blt_q;
+  reg idex_bge_q;
   reg idex_bltu_q;
+  reg idex_bgeu_q;
   reg idex_jal_q;
   reg idex_jalr_q;
   reg idex_ecall_q;
@@ -182,7 +184,8 @@ module cpu21_riscv_redirect_int_bpb #(
   wire [2:0] f_funct3 = instr_i[14:12];
   wire f_is_branch = (f_opcode == OP_BRANCH) &&
                        ((f_funct3 == 3'b000) || (f_funct3 == 3'b001) ||
-                        (f_funct3 == 3'b100) || (f_funct3 == 3'b110));
+                        (f_funct3 == 3'b100) || (f_funct3 == 3'b101) ||
+                        (f_funct3 == 3'b110) || (f_funct3 == 3'b111));
   wire [31:0] bpb_predict_target;
   wire bpb_predict_hit;
   wire bpb_predict_taken;
@@ -239,7 +242,9 @@ module cpu21_riscv_redirect_int_bpb #(
   wire d_beq;
   wire d_bne;
   wire d_blt;
+  wire d_bge;
   wire d_bltu;
+  wire d_bgeu;
   wire d_jal;
   wire d_jalr;
   wire d_ecall;
@@ -268,7 +273,9 @@ module cpu21_riscv_redirect_int_bpb #(
       .beq_o       (d_beq),
       .bne_o       (d_bne),
       .blt_o       (d_blt),
+      .bge_o       (d_bge),
       .bltu_o      (d_bltu),
+      .bgeu_o      (d_bgeu),
       .jal_o       (d_jal),
       .jalr_o      (d_jalr),
       .ecall_o     (d_ecall),
@@ -377,7 +384,9 @@ module cpu21_riscv_redirect_int_bpb #(
       .beq_i           (idex_beq_q),
       .bne_i           (idex_bne_q),
       .blt_i           (idex_blt_q),
+      .bge_i           (idex_bge_q),
       .bltu_i          (idex_bltu_q),
+      .bgeu_i          (idex_bgeu_q),
       .jal_i           (idex_jal_q),
       .jalr_i          (idex_jalr_q),
       .pred_taken_i    (idex_pred_taken_q),
@@ -548,7 +557,9 @@ module cpu21_riscv_redirect_int_bpb #(
       idex_beq_q <= 1'b0;
       idex_bne_q <= 1'b0;
       idex_blt_q <= 1'b0;
+      idex_bge_q <= 1'b0;
       idex_bltu_q <= 1'b0;
+      idex_bgeu_q <= 1'b0;
       idex_jal_q <= 1'b0;
       idex_jalr_q <= 1'b0;
       idex_ecall_q <= 1'b0;
@@ -654,7 +665,9 @@ module cpu21_riscv_redirect_int_bpb #(
         idex_beq_q <= d_beq;
         idex_bne_q <= d_bne;
         idex_blt_q <= d_blt;
+        idex_bge_q <= d_bge;
         idex_bltu_q <= d_bltu;
+        idex_bgeu_q <= d_bgeu;
         idex_jal_q <= d_jal;
         idex_jalr_q <= d_jalr;
         idex_ecall_q <= d_ecall;
