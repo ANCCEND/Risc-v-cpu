@@ -17,6 +17,7 @@ module tb_cpu21_riscv_redirect_int_bpb #(
     parameter ROM_FILE = "risc-v-benchmark_ccab.hex"
     // risc-v-benchmark_ccab.hex
     // cpu21_riscv_redirect_int_bpb_rom.hex
+    // risc-v-branch-predict.hex
 );
   localparam integer ROM_WORDS = 1024;
   localparam integer RAM_WORDS = 1024;
