@@ -6,8 +6,9 @@
 支持：add/sub/and/or/xor/sll/srl/sra/slt/sltu、
       mul/mulh/mulhsu/mulhu、
       addi/slti/sltiu/xori/ori/andi、slli/srli/srai、
-      lw/sw、beq/bne/blt/bge/bltu/bgeu、lui、jal/jalr、ecall、标签、# 注释
-伪指令：print（= addi a7,zero,34 + ecall）、halt（= addi a7,zero,10 + ecall），各占两个字。
+      lw/sw/sb、beq/bne/blt/bge/bltu/bgeu、lui、jal/jalr、ecall、标签、# 注释
+伪指令：print（= lui t6,LED_ADDR>>12 + sw a0,0(t6)，向 MMIO 的 LED 寄存器写入 a0）、
+halt（= addi a7,zero,10 + ecall），各占两个字。
 示例：python tools/rv_asm.py testbench/programs/isa_test.asm out.hex
 """
 
@@ -133,7 +134,10 @@ RTYPE = {
 ITYPE = {"addi": 0, "slti": 2, "sltiu": 3, "xori": 4, "ori": 6, "andi": 7}
 SHIFT = {"slli": 1, "srli": 5, "srai": 5}
 BTYPE = {"beq": 0, "bne": 1, "blt": 4, "bge": 5, "bltu": 6, "bgeu": 7}
-# 双字伪指令：print = addi a7,zero,34 + ecall；halt = addi a7,zero,10 + ecall
+# MMIO：LED 数据寄存器地址，需与 RTL 顶层 parameter LED_ADDR 保持一致
+LED_ADDR = 0x1000
+
+# 双字伪指令：print 向 MMIO 的 LED 写寄存器写入 a0；halt 停机
 PSEUDO_SIZE = {"print": 2, "halt": 2}
 
 
@@ -172,7 +176,7 @@ def assemble(lines):
             w = enc_i(num(a[2]) & 0x1F, reg(a[1]), SHIFT[mn], reg(a[0]))
         elif mn == "lui":
             w = enc_u(num(a[1]), reg(a[0]))
-        elif mn in ("lw", "sw"):
+        elif mn in ("lw", "sw", "sb"):
             m = re.fullmatch(r"(-?\w+)\((\w+)\)", a[1])
             if not m:
                 raise SystemExit("内存操作数格式应为 imm(rs1): " + line)
@@ -181,8 +185,10 @@ def assemble(lines):
                 raise SystemExit("访存偏移超出 12 位有符号范围: " + line)
             if mn == "lw":
                 w = enc_i(im, reg(m.group(2)), 2, reg(a[0]), 0x03)
-            else:
+            elif mn == "sw":
                 w = enc_s(im, reg(a[0]), reg(m.group(2)), 2)
+            else:  # sb
+                w = enc_s(im, reg(a[0]), reg(m.group(2)), 0)
         elif mn in BTYPE:
             tgt = labels[a[2]] if a[2] in labels else num(a[2])
             w = enc_b(tgt - addr, reg(a[1]), reg(a[0]), BTYPE[mn])
@@ -194,7 +200,11 @@ def assemble(lines):
         elif mn == "ecall":
             w = 0x00000073
         elif mn == "print":
-            w = [enc_i(34, 0, 0, 17), 0x00000073]
+            # 写 MMIO 的 LED 寄存器：lui t6, LED_ADDR>>12 ; sw a0, 0(t6)
+            w = [
+                enc_u(LED_ADDR >> 12, reg("t6")),
+                enc_s(0, reg("a0"), reg("t6"), 2),
+            ]
         elif mn == "halt":
             w = [enc_i(10, 0, 0, 17), 0x00000073]
         else:
