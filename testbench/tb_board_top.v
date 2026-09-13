@@ -49,7 +49,7 @@ module tb_board_top;
     $display("NOTE: 复位后观察 LED（默认程序首次写入应为 0001）");
     repeat (10) @(posedge clk100);
     rst_n = 1'b1;
-    repeat (30000) @(posedge clk100);  // 300 us（CPU 时钟经 16 分频，需要更长窗口）
+    repeat (30000) @(posedge clk100);  // 300 us（CPU 时钟为 clk100/2 = 50 MHz）
     $display("FINAL: LED 变化次数=%0d 当前 LED=%04h", changes, led);
     $finish;
   end

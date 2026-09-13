@@ -13,8 +13,8 @@ main_loop:
 restart:
     addi  t1, zero, 1
 
-delay:                          # 软件延时，让人眼能看到跑马灯（6.25 MHz 下约 20 ms）
-    lui   t2, 0xf               # 延时计数 0x0000F000
+delay:                          # 软件延时，让人眼能看到跑马灯（50 MHz 下约 20 ms）
+    lui   t2, 0x7a              # 延时计数 0x0007A000 ≈ 5e5 次循环
     addi  t3, zero, 1
 delay_loop:
     sub   t2, t2, t3

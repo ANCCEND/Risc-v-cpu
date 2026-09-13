@@ -131,6 +131,7 @@ module cpu21_riscv_redirect_int_bpb #(
   reg idex_mem_write_q;
   reg idex_mem_byte_q;
   reg [2:0] idex_wb_sel_q;
+  reg [2:0] idex_md_op_q;  // 乘除法操作类型（0=非乘除法）
   reg [11:0] idex_csr_addr_q;
   reg idex_branch_q;
   reg idex_beq_q;
@@ -234,6 +235,7 @@ module cpu21_riscv_redirect_int_bpb #(
   wire [31:0] d_imm;
   wire [3:0] d_aluop;
   wire [2:0] d_wb_sel;
+  wire [2:0] d_md_op;
   wire [11:0] d_csr_addr;
   wire d_uses_rs1;
   wire d_uses_rs2;
@@ -265,6 +267,7 @@ module cpu21_riscv_redirect_int_bpb #(
       .imm_o       (d_imm),
       .alu_op_o    (d_aluop),
       .wb_sel_o    (d_wb_sel),
+      .md_op_o     (d_md_op),
       .csr_addr_o  (d_csr_addr),
       .uses_rs1_o  (d_uses_rs1),
       .uses_rs2_o  (d_uses_rs2),
@@ -289,11 +292,10 @@ module cpu21_riscv_redirect_int_bpb #(
       .csr_write_o (d_csr_write)
   );
 
-  // 写回值选择：wb_sel 0=ALU 结果，1=访存数据，2=PC+4，3=MUL 高位/余数，
-  // 4=CSR 旧值。
+  // 写回值选择：wb_sel 0=ALU 结果，1=访存数据，2=PC+4（已存在 alu_result 里），
+  // 3=MUL 高位/余数，4=CSR 旧值。
   wire [31:0] wb_value;
   assign wb_value = (memwb_wb_sel_q == 3'd1) ? memwb_mem_data_q :
-                      (memwb_wb_sel_q == 3'd2) ? (memwb_pc_q + 32'd4) :
                       (memwb_wb_sel_q == 3'd3) ? memwb_alu_result2_q :
                       (memwb_wb_sel_q == 3'd4) ? memwb_csr_old_q :
                                                   memwb_alu_result_q;
@@ -329,9 +331,10 @@ module cpu21_riscv_redirect_int_bpb #(
   // -------------------------------------------------------------------------
   // EX 级：前递网络、ALU 运算、存储对齐与控制流裁决
   // -------------------------------------------------------------------------
-  // EX/MEM 级要前递的值（按 wb_sel 选取）。
+  // EX/MEM 级要前递的值（按 wb_sel 选取）。JAL/JALR 的链接地址（PC+4）已在
+  // EX 级预先算好并存入 exmem_alu_result_q，所以这里 wb_sel=2 直接取该寄存器，
+  // 前递路径上不再有 PC+4 加法器（100 MHz 下这是最长路径之一）。
   wire [31:0] exmem_forward_value =
-        (exmem_wb_sel_q == 3'd2) ? (exmem_pc_q + 32'd4) :
         (exmem_wb_sel_q == 3'd3) ? exmem_alu_result2_q :
         (exmem_wb_sel_q == 3'd4) ? exmem_csr_old_q :
                                    exmem_alu_result_q;
@@ -368,7 +371,7 @@ module cpu21_riscv_redirect_int_bpb #(
         (idex_csr_addr_q == 12'h004) ? ustatus_value :
         (idex_csr_addr_q == 12'h041) ? uepc_value : 32'b0;
 
-  // ALU 实例（纯组合逻辑）。
+  // ALU 实例（只做单拍运算；乘除法见下面的多周期单元）。
   cpu21_riscv_alu u_ex_alu (
       .op     (idex_aluop_q),
       .a      (ex_src1),
@@ -376,6 +379,42 @@ module cpu21_riscv_redirect_int_bpb #(
       .result (ex_alu_result),
       .result2(ex_alu_result2)
   );
+
+  // -------------------------------------------------------------------------
+  // 多周期乘除法单元：EX 级停留若干拍等待结果，不再把 32x32 乘法/除法
+  // 放在组合路径上（原来这部分的组合延时约 94 ns，100 MHz 下无法收敛）。
+  // 指令在 EX 级期间 ex_md_stall 有效：ID/EX 保持不变、EX/MEM 插气泡、
+  // 取指/译码冻结；迭代结束（md_done）后照常推进。
+  // -------------------------------------------------------------------------
+  wire        md_busy;
+  wire        md_done;
+  wire [31:0] md_result;
+  wire [31:0] md_result2;
+
+  wire        ex_is_muldiv = idex_valid_q && (idex_md_op_q != 3'd0);
+  wire        ex_md_stall = ex_is_muldiv && !md_done;
+
+  cpu21_riscv_muldiv u_muldiv (
+      .clk      (clk),
+      .reset    (reset),
+      .start_i  (ex_is_muldiv),
+      .op_i     (idex_md_op_q),
+      .a_i      (ex_src1),
+      .b_i      (ex_alu_b),
+      .busy_o   (md_busy),
+      .done_o   (md_done),
+      .result_o (md_result),
+      .result2_o(md_result2)
+  );
+
+  // EX 级最终结果：乘除法取多周期单元的输出；JAL/JALR（wb_sel=2）的链接地址
+  // PC+4 在这里算好随流水寄存器传下去，避免“写回值 → 前递 → 停机判定 →
+  // 流水寄存器时钟使能”这条组合路径上出现 32 位加法器。
+  wire [31:0] ex_result =
+        ex_is_muldiv            ? md_result :
+        (idex_wb_sel_q == 3'd2) ? (idex_pc_q + 32'd4) :
+                                  ex_alu_result;
+  wire [31:0] ex_result2 = ex_is_muldiv ? md_result2 : ex_alu_result2;
 
   // 控制流裁决：条件分支方向/目标、JAL/JALR 目标、是否需要重定向。
   cpu21_riscv_branch_unit u_branch_unit (
@@ -450,8 +489,14 @@ module cpu21_riscv_redirect_int_bpb #(
   // 中断 / CSR / 嵌套返回栈
   // -------------------------------------------------------------------------
   wire ex_uret_redirect = idex_valid_q && idex_uret_q;
-  // EX 级正在重定向/URET/停机时不允许响应中断。
-  wire ex_block_irq = ex_redirect_valid || ex_uret_redirect || ex_halt_event;
+  // EX 级正在 URET，或乘除法还没算完时，不响应中断：前者与中断同时发生会丢掉
+  // URET 的返回地址，后者会在结果未定型时推进流水线，向 rd 写回错误值。
+  // 这里不再包含 ex_redirect_valid / ex_halt_event：它们本身就会让
+  // flush_younger 有效（流水线照常被冲刷），而中断优先于重定向时返回地址由
+  // irq_save_pc 给出（已正确跳转的分支取目标地址）。这样就把
+  // “分支判决 → 中断控制器 → flush → 流水寄存器控制”这条 100 MHz 下的
+  // 关键路径切断了（原来要绕经中断控制器再回到 flush）。
+  wire ex_block_irq = ex_uret_redirect || ex_md_stall;
   // 中断发生时要保存的返回地址取"下一个架构 PC"：若 EX 是一条预测正确
   // 且已跳转的分支，则该 PC 就是它的目标地址；若 EX 为空，则 IF/ID 中
   // 保存的就是尚未执行的最老指令。
@@ -581,6 +626,7 @@ module cpu21_riscv_redirect_int_bpb #(
       idex_mem_write_q <= 1'b0;
       idex_mem_byte_q <= 1'b0;
       idex_wb_sel_q <= 3'b0;
+      idex_md_op_q <= 3'b0;
       idex_csr_addr_q <= 12'b0;
       idex_branch_q <= 1'b0;
       idex_beq_q <= 1'b0;
@@ -643,29 +689,48 @@ module cpu21_riscv_redirect_int_bpb #(
       memwb_mem_to_reg_q <= exmem_mem_to_reg_q;
       memwb_wb_sel_q <= exmem_wb_sel_q;
 
-      // EX/MEM 流水寄存器捕获。
-      exmem_valid_q <= idex_valid_q;
-      exmem_pc_q <= idex_pc_q;
-      exmem_ir_q <= idex_ir_q;
-      exmem_alu_result_q <= ex_alu_result;
-      exmem_alu_result2_q <= ex_alu_result2;
-      exmem_csr_old_q <= ex_csr_old_value;
-      exmem_write_data_q <= ex_store_data;
-      exmem_rd_q <= idex_rd_q;
-      exmem_reg_write_q <= idex_reg_write_q;
-      exmem_mem_to_reg_q <= idex_mem_to_reg_q;
-      exmem_mem_write_q <= idex_mem_write_q;
-      exmem_wstrb_q <= ex_store_wstrb;
-      exmem_wb_sel_q <= idex_wb_sel_q;
-
-      // 控制优先级：中断 > URET > ecall 停机 > 分支重定向 >
-      // load-use 停顿 > 正常流水推进。
-      if (flush_younger || pipeline_stall || halted_q) begin
-        idex_valid_q <= 1'b0;
-        idex_pred_taken_q <= 1'b0;
-        idex_pred_target_q <= 32'b0;
+      // EX/MEM 流水寄存器捕获。乘除法迭代期间（ex_md_stall）往 EX/MEM 插气泡，
+      // 让乘除法指令继续占用 EX，结果在 md_done 那一拍才写入 EX/MEM。
+      if (ex_md_stall) begin
+        exmem_valid_q <= 1'b0;
+        exmem_pc_q <= 32'b0;
+        exmem_ir_q <= 32'b0;
+        exmem_alu_result_q <= 32'b0;
+        exmem_alu_result2_q <= 32'b0;
+        exmem_csr_old_q <= 32'b0;
+        exmem_write_data_q <= 32'b0;
+        exmem_rd_q <= 5'b0;
+        exmem_reg_write_q <= 1'b0;
+        exmem_mem_to_reg_q <= 1'b0;
+        exmem_mem_write_q <= 1'b0;
+        exmem_wstrb_q <= 4'b0;
+        exmem_wb_sel_q <= 3'b0;
       end else begin
-        idex_valid_q <= ifid_valid_q;
+        exmem_valid_q <= idex_valid_q;
+        exmem_pc_q <= idex_pc_q;
+        exmem_ir_q <= idex_ir_q;
+        exmem_alu_result_q <= ex_result;
+        exmem_alu_result2_q <= ex_result2;
+        exmem_csr_old_q <= ex_csr_old_value;
+        exmem_write_data_q <= ex_store_data;
+        exmem_rd_q <= idex_rd_q;
+        exmem_reg_write_q <= idex_reg_write_q;
+        exmem_mem_to_reg_q <= idex_mem_to_reg_q;
+        exmem_mem_write_q <= idex_mem_write_q;
+        exmem_wstrb_q <= ex_store_wstrb;
+        exmem_wb_sel_q <= idex_wb_sel_q;
+      end
+
+      // ---------------------------------------------------------------------
+      // ID/EX 装载。
+      //
+      // payload（PC/IR/控制位/预测位）只在 load-use 停顿、乘除法迭代、停机时
+      // 保持（时钟使能与“冲刷”无关），其余情况一律装载；只有 valid 位受冲刷
+      // 控制，冲刷时清 0。这样“EX 级组合判决（分支/中断）→ 流水寄存器时钟
+      // 使能”这条 100 MHz 下最长的路径就只剩下一个触发器（valid），payload
+      // 即使装进错误路径的数据也无害——所有使用者都以 idex_valid_q 为前提。
+      // ---------------------------------------------------------------------
+      if (!(pipeline_stall || halted_q || ex_md_stall)) begin
         idex_pc_q <= ifid_pc_q;
         idex_ir_q <= ifid_ir_q;
         idex_rs1_value_q <= d_rs1_value;
@@ -681,6 +746,7 @@ module cpu21_riscv_redirect_int_bpb #(
         idex_mem_write_q <= d_mem_write;
         idex_mem_byte_q <= d_mem_byte;
         idex_wb_sel_q <= d_wb_sel;
+        idex_md_op_q <= d_md_op;
         idex_csr_addr_q <= d_csr_addr;
         idex_branch_q <= d_branch;
         idex_beq_q <= d_beq;
@@ -698,6 +764,16 @@ module cpu21_riscv_redirect_int_bpb #(
         idex_csr_write_q <= d_csr_write;
         idex_pred_taken_q <= ifid_pred_taken_q;
         idex_pred_target_q <= ifid_pred_target_q;
+      end
+
+      if (halted_q || ex_md_stall) begin
+        // 停机 / 乘除法迭代：valid 保持不变（指令继续占用 EX）。
+      end else if (pipeline_stall || flush_younger) begin
+        // load-use 停顿：load 已经进 EX/MEM，这里给 EX 装一个气泡（payload 保持
+        // 原值，valid=0 时无害）；冲刷同理。
+        idex_valid_q <= 1'b0;
+      end else begin
+        idex_valid_q <= ifid_valid_q;
       end
 
       if (take_irq) begin
@@ -720,7 +796,7 @@ module cpu21_riscv_redirect_int_bpb #(
         ifid_valid_q <= 1'b0;
         ifid_pred_taken_q <= 1'b0;
         ifid_pred_target_q <= 32'b0;
-      end else if (pipeline_stall) begin
+      end else if (pipeline_stall || ex_md_stall) begin
         pc_q <= pc_q;
         ifid_valid_q <= ifid_valid_q;
         ifid_pc_q <= ifid_pc_q;
@@ -748,7 +824,7 @@ module cpu21_riscv_redirect_int_bpb #(
       .clk                         (clk),
       .reset                       (reset),
       .inc_cycle_i                 (!halted_q),
-      .stall_i                     (pipeline_stall),
+      .stall_i                     (pipeline_stall || ex_md_stall),
       .flush_i                     (flush_younger),
       .cond_taken_i                (idex_valid_q && idex_branch_q && ex_branch_taken),
       .cond_valid_i                (idex_valid_q && idex_branch_q),

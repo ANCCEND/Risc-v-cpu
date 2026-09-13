@@ -37,7 +37,10 @@ module cpu21_riscv_hazard_unit (
 
   assign flush_younger_o = take_irq_i || uret_redirect_i || halt_event_i || redirect_valid_i;
 
-  assign pipeline_stall_o = load_use_hazard_o && !flush_younger_o && !halted_i;
+  // 停顿条件里不再包含 flush_younger：冲刷时 valid 位会被清 0、PC/IF-ID 也由
+  // 冲刷分支（优先级高于停顿）处理，同时发生停顿只会多保持一拍 payload，
+  // 不影响正确性。这样可以避免把“冲刷”这条长路径引到 payload 的时钟使能上。
+  assign pipeline_stall_o = load_use_hazard_o && !halted_i;
 endmodule
 
 `default_nettype wire

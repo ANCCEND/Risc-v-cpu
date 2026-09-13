@@ -9,12 +9,12 @@
 // （[Place 30-415] IO Placement failed due to overutilization）。本模块只把
 // 开发板真正需要的外设引出来，其余调试端口不连接，因此不占用引脚：
 //
-//   clk100 (E3)       -> CPU 时钟（100 MHz）
+//   clk100 (E3)       -> CPU 时钟（100 MHz，经 CLK_DIV 分频后给 CPU）
 //   rst_n  (C12)      -> 复位按键 CPU_RESETN，低有效，经复位同步器
 //   go     (N17)      -> 按键 BTNC：ecall 停机后按下继续运行
 //   irq_sw[2:0]       -> 拨码开关 SW[2:0]：3 路中断源
 //   led[15:0]         -> 板载 LED[15:0]：显示 MMIO（LED_ADDR）写入值的低 16 位
-//   led_we  (R12)     -> LED16_B：有 MMIO 写入时亮，并拉长约 0.17 s 便于观察
+//   led_we  (R12)     -> LED16_B：有 MMIO 写入时亮，并拉长约 0.34 s 便于观察
 //
 // 片内存储器：
 //   ROM：ROM_WORDS 字，组合读，内容由 `include "cpu21_board_rom.vh"` 给出
@@ -29,9 +29,15 @@ module cpu21_board_top #(
     parameter                ROM_WORDS    = 1024,
     parameter                RAM_WORDS    = 1024,
     parameter         [31:0] USTATUS_INIT = 32'h0000_0001,
-    // 板载 100 MHz 分频给 CPU。ALU 里的除法/取余是组合电路（实测约 94 ns），
-    // 100 MHz 下无法收敛；默认 16 分频（6.25 MHz，周期 160 ns）留出足够余量。
-    parameter integer        CLK_DIV      = 16
+    // 板载 100 MHz 的分频比（1 = 直用 100 MHz，2 = 50 MHz，…）。
+    // 乘除法改成多周期单元后，原来 ~94 ns 的组合乘法/除法已经不在关键路径上，
+    // 实测（xc7a100tcsg324-1）：
+    //   CLK_DIV=1（100 MHz）：WNS = -1.1 ns，违例路径是 EX 级的
+    //      分支判决/中断保存 → BPB 更新，与乘除法无关（逻辑只占 ~3 ns，
+    //      7~8 ns 都是布线）；
+    //   CLK_DIV=2（ 50 MHz）：WNS ≈ +8 ns，余量充足。
+    // 因此默认取 2，既比原来的 16 分频快 8 倍，又能保证时序收敛。
+    parameter integer        CLK_DIV      = 2
 ) (
     input  wire        clk100,  // E3
     input  wire        rst_n,   // C12：CPU_RESETN，低有效
@@ -46,9 +52,13 @@ module cpu21_board_top #(
   wire        arst = ~rst_n;  // 异步复位（高有效）
 
   // ---------------------------------------------------------------------------
-  // 时钟分频：100 MHz / CLK_DIV，经 BUFG 走全局时钟网络
-  // （XDC 中用 create_generated_clock 声明该分频时钟，否则时序分析会按
-  //   100 MHz 的 10 ns 要求去约束 CPU 内部路径而报大量违例）
+  // 时钟：100 MHz / CLK_DIV（默认 2 = 50 MHz）给 CPU。
+  //
+  // 乘除法已经是 cpu21_riscv_muldiv 里的多周期单元，关键路径上不再有组合的
+  // 32x32 乘法/除法；剩下的违例路径是 EX 级“分支判决/中断保存 → BPB 更新”，
+  // 与乘除法无关，实测 100 MHz 下 WNS = -1.1 ns，50 MHz 下余量约 +8 ns。
+  // 分频后的时钟由 Vivado 自动插 BUFG；XDC 里用 create_generated_clock 声明，
+  // 改分频比时两处要一起改。
   // ---------------------------------------------------------------------------
   reg  [15:0] clk_cnt;
   reg         clk_div;
@@ -65,14 +75,12 @@ module cpu21_board_top #(
     end
   end
 
-  // 不直接例化 BUFG 原语，保持 RTL 可跨工具仿真；
-  // 综合/实现时 Vivado 会为这条时钟网络自动插入 BUFG（全局时钟缓冲）。
-  wire clk_cpu = clk_div;
+  wire       clk_cpu = clk_div;
 
   // ---------------------------------------------------------------------------
-  // 复位同步器（在 CPU 时钟域）：按键异步置位、释放与 clk_cpu 同步
+  // 复位同步器：按键异步置位、释放与 CPU 时钟同步
   // ---------------------------------------------------------------------------
-  reg [2:0] rst_sync_q;
+  reg  [2:0] rst_sync_q;
 
   always @(posedge clk_cpu or posedge arst) begin
     if (arst) rst_sync_q <= 3'b111;
@@ -165,8 +173,7 @@ module cpu21_board_top #(
 
   always @(posedge clk_cpu or posedge arst) begin
     if (arst) led_we_cnt <= 24'd0;
-    else if (led_valid)
-      led_we_cnt <= 24'hFF_FFFF;  // 约 2.7 s @6.25 MHz（分频后的 CPU 时钟）
+    else if (led_valid) led_we_cnt <= 24'hFF_FFFF;  // 约 0.34 s @50 MHz
     else if (led_we_cnt != 24'd0) led_we_cnt <= led_we_cnt - 24'd1;
   end
 

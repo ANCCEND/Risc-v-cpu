@@ -12,7 +12,7 @@ module cpu21_riscv_perf_counters (
     input  wire        clk,
     input  wire        reset,
     input  wire        inc_cycle_i,                   // 未停机时周期数 +1
-    input  wire        stall_i,                       // load-use 停顿
+    input  wire        stall_i,                       // load-use 停顿或多周期乘除法停留
     input  wire        flush_i,                       // 冲刷年轻指令
     input  wire        cond_taken_i,                  // EX 级条件分支实际跳转
     input  wire        cond_valid_i,                  // EX 级条件分支有效

@@ -130,6 +130,8 @@ RTYPE = {
     "mulh": (0x01, 1),
     "mulhsu": (0x01, 2),
     "mulhu": (0x01, 3),
+    "divu": (0x01, 5),
+    "remu": (0x01, 7),
 }
 ITYPE = {"addi": 0, "slti": 2, "sltiu": 3, "xori": 4, "ori": 6, "andi": 7}
 SHIFT = {"slli": 1, "srli": 5, "srai": 5}

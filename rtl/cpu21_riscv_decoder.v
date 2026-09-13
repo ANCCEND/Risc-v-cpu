@@ -17,6 +17,7 @@ module cpu21_riscv_decoder (
     output reg  [31:0] imm_o,
     output reg  [ 3:0] alu_op_o,
     output reg  [ 2:0] wb_sel_o,
+    output reg  [ 2:0] md_op_o,
     output wire [11:0] csr_addr_o,
     output reg         uses_rs1_o,
     output reg         uses_rs2_o,
@@ -68,6 +69,15 @@ module cpu21_riscv_decoder (
   localparam ALU_MULHSU = 4'd14;
   localparam ALU_PASSB = 4'd15;  // LUI：直接输出 B 端（立即数）
 
+  // 乘除法单元（cpu21_riscv_muldiv）的操作编码，MD_NONE 表示非乘除法指令。
+  localparam [2:0] MD_NONE = 3'd0;
+  localparam [2:0] MD_MUL = 3'd1;
+  localparam [2:0] MD_MULH = 3'd2;
+  localparam [2:0] MD_MULHSU = 3'd3;
+  localparam [2:0] MD_MULHU = 3'd4;
+  localparam [2:0] MD_DIVU = 3'd5;
+  localparam [2:0] MD_REMU = 3'd6;
+
   wire [4:0] opcode = ir_i[6:2];
   wire [2:0] funct3 = ir_i[14:12];
   wire [6:0] funct7 = ir_i[31:25];
@@ -83,6 +93,7 @@ module cpu21_riscv_decoder (
     imm_o        = {{20{ir_i[31]}}, ir_i[31:20]};
     alu_op_o     = ALU_ADD;
     wb_sel_o     = 3'd0;
+    md_op_o      = MD_NONE;
     uses_rs1_o   = 1'b0;
     uses_rs2_o   = 1'b0;
     reg_write_o  = 1'b0;
@@ -111,19 +122,36 @@ module cpu21_riscv_decoder (
         uses_rs1_o  = 1'b1;
         uses_rs2_o  = 1'b1;
         reg_write_o = 1'b1;
-        // M 扩展（funct7=0000001）：mul/mulh/mulhsu/mulhu，外加课程约定的 remu
-        // （funct3=111 形式）。mulhu 与 remu 都取 ALU 的 result2（wb_sel=3）。
+        // M 扩展（funct7=0000001）：mul/mulh/mulhsu/mulhu，以及课程真值表里的
+        // divu（funct3=101，商）与 remu（funct3=111，余数）。它们都由多周期
+        // 乘除法单元完成，这里只给出操作类型 md_op_o；mulhu 与 remu 依旧用
+        // wb_sel=3 取 result2（高位乘积 / 余数）。
         if (funct7 == 7'b0000001) begin
           case (funct3)
-            3'b000:  alu_op_o = ALU_MUL;  // mul：无符号乘积低 32 位
-            3'b001:  alu_op_o = ALU_MULH;  // mulh：有符号乘积高 32 位
-            3'b010:  alu_op_o = ALU_MULHSU;  // mulhsu：有符号 x 无符号高 32 位
-            3'b011: begin  // mulhu：无符号乘积高 32 位
+            3'b000: begin  // mul：低 32 位
               alu_op_o = ALU_MUL;
+              md_op_o  = MD_MUL;
+            end
+            3'b001: begin  // mulh：有符号高 32 位
+              alu_op_o = ALU_MULH;
+              md_op_o  = MD_MULH;
+            end
+            3'b010: begin  // mulhsu：有符号 x 无符号高 32 位
+              alu_op_o = ALU_MULHSU;
+              md_op_o  = MD_MULHSU;
+            end
+            3'b011: begin  // mulhu：无符号高 32 位
+              alu_op_o = ALU_MUL;
+              md_op_o  = MD_MULHU;
               wb_sel_o = 3'd3;
             end
-            3'b111: begin  // remu（课程约定）：取余数
+            3'b101: begin  // divu：无符号商
               alu_op_o = ALU_DIVU;
+              md_op_o  = MD_DIVU;
+            end
+            3'b111: begin  // remu：无符号余数
+              alu_op_o = ALU_DIVU;
+              md_op_o  = MD_REMU;
               wb_sel_o = 3'd3;
             end
             default: reg_write_o = 1'b0;
