@@ -8,3 +8,4 @@ _vivado/
 *.vcd
 *.pb
 *.hex.lst
+.Xil/

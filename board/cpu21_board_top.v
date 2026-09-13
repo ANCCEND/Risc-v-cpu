@@ -25,33 +25,33 @@
 // 注意：ROM_WORDS / RAM_WORDS 需为 2 的幂（默认 1024，对应地址位 [11:2]）。
 // -----------------------------------------------------------------------------
 module cpu21_board_top #(
-    parameter [31:0] LED_ADDR = 32'h0000_1000,
-    parameter        ROM_WORDS = 1024,
-    parameter        RAM_WORDS = 1024,
-    parameter [31:0] USTATUS_INIT = 32'h0000_0001,
+    parameter         [31:0] LED_ADDR     = 32'h0000_1000,
+    parameter                ROM_WORDS    = 1024,
+    parameter                RAM_WORDS    = 1024,
+    parameter         [31:0] USTATUS_INIT = 32'h0000_0001,
     // 板载 100 MHz 分频给 CPU。ALU 里的除法/取余是组合电路（实测约 94 ns），
     // 100 MHz 下无法收敛；默认 16 分频（6.25 MHz，周期 160 ns）留出足够余量。
-    parameter integer CLK_DIV = 16
+    parameter integer        CLK_DIV      = 16
 ) (
-    input  wire        clk100,   // E3
-    input  wire        rst_n,    // C12：CPU_RESETN，低有效
-    input  wire        go,       // N17：BTNC
-    input  wire [ 2:0] irq_sw,   // SW[2:0]
-    output wire [15:0] led,      // LED[15:0]
-    output wire        led_we    // LED16_B：MMIO 写入指示
+    input  wire        clk100,  // E3
+    input  wire        rst_n,   // C12：CPU_RESETN，低有效
+    input  wire        go,      // N17：BTNC
+    input  wire [ 2:0] irq_sw,  // SW[2:0]
+    output wire [15:0] led,     // LED[15:0]
+    output wire        led_we   // LED16_B：MMIO 写入指示
 );
   localparam ROM_AW = $clog2(ROM_WORDS);
   localparam RAM_AW = $clog2(RAM_WORDS);
 
-  wire arst = ~rst_n;  // 异步复位（高有效）
+  wire        arst = ~rst_n;  // 异步复位（高有效）
 
   // ---------------------------------------------------------------------------
   // 时钟分频：100 MHz / CLK_DIV，经 BUFG 走全局时钟网络
   // （XDC 中用 create_generated_clock 声明该分频时钟，否则时序分析会按
   //   100 MHz 的 10 ns 要求去约束 CPU 内部路径而报大量违例）
   // ---------------------------------------------------------------------------
-  reg [15:0] clk_cnt;
-  reg        clk_div;
+  reg  [15:0] clk_cnt;
+  reg         clk_div;
 
   always @(posedge clk100 or posedge arst) begin
     if (arst) begin
@@ -79,22 +79,22 @@ module cpu21_board_top #(
     else rst_sync_q <= {rst_sync_q[1:0], 1'b0};
   end
 
-  wire reset = rst_sync_q[2];
+  wire           reset = rst_sync_q[2];
 
   // CPU 接口连线（先声明：后面的 ROM/RAM 逻辑与例化都要用到）
-  wire [31:0] instr_addr;
-  wire [31:0] data_addr;
-  wire [31:0] data_wdata;
-  wire [ 3:0] data_wstrb;
-  wire        data_we;
-  wire [31:0] led_data;
-  wire        led_valid;
+  wire    [31:0] instr_addr;
+  wire    [31:0] data_addr;
+  wire    [31:0] data_wdata;
+  wire    [ 3:0] data_wstrb;
+  wire           data_we;
+  wire    [31:0] led_data;
+  wire           led_valid;
 
   // ---------------------------------------------------------------------------
   // 指令 ROM：组合读
   // ---------------------------------------------------------------------------
-  reg [31:0] rom[0:ROM_WORDS-1];
-  integer i;
+  reg     [31:0] rom                   [0:ROM_WORDS-1];
+  integer        i;
 
   initial begin
     for (i = 0; i < ROM_WORDS; i = i + 1) rom[i] = 32'h0000_0013;  // NOP 填充
@@ -152,8 +152,8 @@ module cpu21_board_top #(
       .data_wstrb_o(data_wstrb),
       .data_we_o   (data_we),
 
-      .led_data_o  (led_data),
-      .led_valid_o (led_valid)
+      .led_data_o (led_data),
+      .led_valid_o(led_valid)
   );
 
   // ---------------------------------------------------------------------------
@@ -165,7 +165,8 @@ module cpu21_board_top #(
 
   always @(posedge clk_cpu or posedge arst) begin
     if (arst) led_we_cnt <= 24'd0;
-    else if (led_valid) led_we_cnt <= 24'hFF_FFFF;  // 约 2.7 s @6.25 MHz（分频后的 CPU 时钟）
+    else if (led_valid)
+      led_we_cnt <= 24'hFF_FFFF;  // 约 2.7 s @6.25 MHz（分频后的 CPU 时钟）
     else if (led_we_cnt != 24'd0) led_we_cnt <= led_we_cnt - 24'd1;
   end
 
