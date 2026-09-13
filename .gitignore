@@ -1,4 +1,6 @@
 pipelined-cpu/*
+# 例外：一键重建工程的分享脚本要入库（其余工程生成物不入库）
+!pipelined-cpu/create_project.tcl
 
 # 本地临时目录（仿真脚本、日志、中间文件）
 _tmp/

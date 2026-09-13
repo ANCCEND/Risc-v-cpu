@@ -235,6 +235,11 @@ module tb_cpu21_riscv_redirect_int_bpb #(
     if (!rom_loaded) load_rom_image({"../testbench/rom/", ROM_FILE}, rom_loaded);
     if (!rom_loaded) load_rom_image({"../../../testbench/rom/", ROM_FILE}, rom_loaded);
     if (!rom_loaded) load_rom_image({"../../../../../testbench/rom/", ROM_FILE}, rom_loaded);
+    // 分享出去的 Vivado 工程里的镜像目录（工程目录/srcs/rom/），GUI 仿真的工作
+    // 目录是 <proj>.sim/sim_1/behav/xsim，所以需要向上 5 层。
+    if (!rom_loaded) load_rom_image({"srcs/rom/", ROM_FILE}, rom_loaded);
+    if (!rom_loaded) load_rom_image({"../srcs/rom/", ROM_FILE}, rom_loaded);
+    if (!rom_loaded) load_rom_image({"../../../../../srcs/rom/", ROM_FILE}, rom_loaded);
     if (!rom_loaded)
       $display(
           "WARNING: no ROM image found for \"%0s\" - the ROM stays filled with NOPs (0x00000013).",

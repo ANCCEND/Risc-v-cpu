@@ -253,9 +253,10 @@ Vivado 工程 `pipelined-cpu/pipelined-cpu.xpr` 被 `.gitignore` 排除，需要
 2. 加入 `board/cpu21_board_top.v`、`board/cpu21_board_top.xdc`，
    `board/cpu21_board_rom.vh` 的文件类型设成 `Verilog Header`（不能当普通源码，
    否则会被当成顶层候选）；
-3. 三个 testbench（`testbench/tb_cpu21_riscv_redirect_int_bpb.v`、`tb_no_intr.v`、
-   `tb_board_top.v`）的 `USED_IN_SYNTHESIS` / `USED_IN_IMPLEMENTATION` 设为 `0`，
-   否则综合可能把 testbench 当顶层，报 `[Place 30-494] The design is empty`。
+3. 三个 testbench 放在**仿真 fileset**（`sim_1` 顶层 `tb_cpu21_riscv_redirect_int_bpb`、
+   `sim_2` 顶层 `tb_no_intr`），不参与综合，因此不会再出现“testbench 被当成顶层”
+   导致的 `[Place 30-494] The design is empty`。仓库里的 `testbench/` 与工程里的
+   `srcs/tb/` 是同一批文件。
 
 `xc7a100tcsg324-1` 上的实现结果（乘除法改为多周期单元、`CLK_DIV=2` = 50 MHz）：
 
@@ -272,3 +273,68 @@ CPU 时钟 6.25 MHz → 50 MHz（快 8 倍），并且乘除法不再位于关�
 上板操作：用 Vivado 打开工程 → `Open Hardware Manager` → `Program Device`，选上述
 `.bit`。复位后跑马灯立即从 `0001` 开始逐位左移（演示程序不执行 `ecall`，所以不用
 按 `go`；`go` 只对执行了 `ecall` 停机、等待继续运行的程序有意义），LED16_B 每次写入时点亮。
+
+## 工程分享（Tcl 一键重建）
+
+`pipelined-cpu/` 已整理成“自包含 + 可直接分享”的工程目录，设计文件都在里面，
+别人拿到整个文件夹后**不需要改任何路径**：
+
+```text
+pipelined-cpu/
+├─ create_project.tcl              一键重建脚本（用 [info script] 定位自身目录）
+├─ srcs/rtl/*.v                    处理器 RTL（12 个文件）
+├─ srcs/board/*.v|*.vh             板级顶层、片内 ROM 初始化（含 __FAST 仿真版本）
+├─ srcs/constrs/*.xdc              引脚约束 + 板级母版
+├─ srcs/tb/*.v                     三个测试平台
+├─ srcs/rom/*.hex                  测试平台加载的 ROM 镜像
+├─ tools/、programs/               迷你汇编器与测试程序（重生成 ROM 用）
+├─ cpu21_riscv_redirect_int_bpb说明.md
+└─ pipelined-cpu.xpr（+ *.runs/…） 本机工程，分享时可删
+```
+
+用法（在 Vivado Tcl Shell 里，或命令行 `vivado -mode batch -source create_project.tcl`）：
+
+```tcl
+cd <pipelined-cpu 所在目录>
+source create_project.tcl
+```
+
+脚本会就地创建 `pipelined-cpu.xpr`，并配好：
+
+- `sources_1` 顶层 `cpu21_board_top`（处理器 RTL + 板级顶层 + 片内 ROM 初始化，
+  `cpu21_board_rom.vh` 标记为 `Verilog Header`）；
+- `constrs_1`：`cpu21_board_top.xdc`（引脚 + `CLK_DIV` 分频时钟）与板级母版；
+- `sim_1`（顶层 `tb_cpu21_riscv_redirect_int_bpb`）与 `sim_2`（顶层 `tb_no_intr`）；
+  测试平台会依次探测 ROM 镜像，其中 `../../../../../srcs/rom/` 对应 GUI 仿真的
+  工作目录（`<proj>.sim/sim_1/behav/xsim`），所以创建完就能直接 `Run Simulation`；
+- 两个仿真 fileset 的 `xsim.simulate.runtime` 设为 `all`，避免 GUI 仿真只跑 1000 ns
+  就停下（看起来像卡死）。
+
+分享前建议删掉生成目录：`*.xpr`、`*.runs`、`*.sim`、`*.cache`、`*.hw`、`*.gen`、
+`*.ip_user_files`、`.Xil`。实测只带 `create_project.tcl` + `srcs/` + `tools/` +
+`programs/` + 说明文档约 **0.3 MB**，在任意路径重建工程并综合成功。
+
+> 仓库根目录的 `rtl/`、`board/`、`testbench/` 是源文件，`pipelined-cpu/srcs/` 里的是
+> 分享用副本。在仓库里改了 RTL/测试平台后，同步一下即可：
+>
+> ```powershell
+> Copy-Item rtl\*.v pipelined-cpu\srcs\rtl\ -Force
+> Copy-Item board\cpu21_board_top.v,board\cpu21_board_rom*.vh pipelined-cpu\srcs\board\ -Force
+> Copy-Item board\cpu21_board_top.xdc pipelined-cpu\srcs\constrs\ -Force
+> Copy-Item testbench\tb_*.v pipelined-cpu\srcs\tb\ -Force
+> Copy-Item testbench\rom\*.hex pipelined-cpu\srcs\rom\ -Force
+> ```
+
+也可以用 Vivado 自动生成：
+
+```tcl
+write_project_tcl -force -paths_relative_to <工程目录> <工程目录>/create_project.tcl
+```
+
+注意自动生成的版本会把源路径写成**生成时的绝对路径**、并且要求 `origin_dir` 指向
+工程目录，所以要手动改两行才能给别人用：
+
+```tcl
+set origin_dir [file dirname [file normalize [info script]]]
+create_project ${_xil_proj_name_} $origin_dir -part xc7a100tcsg324-1
+```
