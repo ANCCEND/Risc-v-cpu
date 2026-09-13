@@ -1,6 +1,6 @@
 # `cpu21-riscv-4.circ` 的 Verilog 实现
 
-处理器顶层文件：`rtl/cpu21_riscv_redirect_int_bpb.v`
+处理器顶层文件：`pipelined-cpu/srcs/rtl/cpu21_riscv_redirect_int_bpb.v`
 
 该设计对应原电路中的“重定向流水线+中断+分支预测”部分，顶层模块为
 `cpu21_riscv_redirect_int_bpb`。为便于单独仿真与调试，各功能单元已拆分为
@@ -10,26 +10,25 @@
 
 ```text
 risc-v/
-├─ rtl/                    处理器 RTL（13 个文件，cpu21_riscv_redirect_int_bpb.v 为顶层）
-├─ board/                  上板（Nexys4DDR）：板级顶层、引脚约束、片内 ROM 初始化
-│  ├─ cpu21_board_top.v        板级顶层（时钟分频 + 片内 ROM/RAM + 引脚）
-│  ├─ cpu21_board_top.xdc      引脚约束与分频时钟约束
-│  ├─ cpu21_board_rom.vh       片内 ROM 内容（由 tools/hex2vh.py 生成，上板用）
-│  └─ cpu21_board_rom_fast.vh  短延时的 ROM 内容（仅仿真，-d BOARD_ROM_FAST 选择）
-├─ testbench/              仿真
-│  ├─ tb_cpu21_riscv_redirect_int_bpb.v  中断/分支预测测试平台
-│  ├─ tb_no_intr.v                       无中断测试平台（指令集测试用）
-│  ├─ tb_board_top.v                     板级顶层仿真
-│  ├─ rom/                               仿真实际加载的 ROM 镜像（.hex）
-│  └─ programs/                          汇编源程序、期望值、课程原始资产（RARS）
-├─ tools/                  rv_asm.py（迷你汇编器）、hex2vh.py（hex → ROM 初始化）
-├─ pipelined-cpu/          Vivado 工程（本地目录，不入库）
-└─ cpu21_riscv_redirect_int_bpb说明.md   本文档
+├─ pipelined-cpu/                        Vivado 工程目录（也是源文件所在地）
+│  ├─ create_project.tcl                 一键重建工程的 Tcl 脚本
+│  ├─ srcs/rtl/*.v                       处理器 RTL（13 个文件，cpu21_riscv_redirect_int_bpb.v 为顶层）
+│  ├─ srcs/board/*.v|*.vh                板级顶层（时钟分频 + 片内 ROM/RAM + 引脚）、片内 ROM 初始化
+│  ├─ srcs/constrs/*.xdc                 引脚与分频时钟约束（+ Nexys4DDR 母版）
+│  ├─ srcs/tb/*.v                        三个测试平台
+│  ├─ srcs/rom/*.hex                     测试平台加载的 ROM 镜像
+│  ├─ tools/                             rv_asm.py（迷你汇编器）、hex2vh.py（hex → ROM 初始化）、run_regress.ps1（一键回归）
+│  ├─ programs/                          汇编源程序、期望值、课程原始资产（RARS）
+│  └─ pipelined-cpu.xpr（+*.runs/…）     本机工程与生成物（不入库，可删）
+├─ cpu21_riscv_redirect_int_bpb说明.md    本文档
+└─ _tmp/、_vivado/                        本地临时目录（不入库）
 ```
 
-约定：`rtl/` 只放可综合的处理器源码；板级/仿真相关的东西都在 `board/`、
-`testbench/` 下；`testbench/rom/` 里的镜像是测试平台默认加载的那个版本
-（已按 MMIO 写 LED 修改），`testbench/programs/` 保留课程原始程序与 RARS 输出。
+约定：git 只跟踪 `pipelined-cpu/` 下的源文件（`srcs/`、`tools/`、`programs/`、
+`create_project.tcl`），Vivado 生成物（`*.xpr`、`*.runs`、`*.sim`、`*.cache`…）由
+`.gitignore` 排除。`srcs/rtl/` 只放可综合的处理器源码；板级顶层与约束在 `srcs/board/`、
+`srcs/constrs/`；测试平台与 ROM 镜像在 `srcs/tb/`、`srcs/rom/`（镜像是按 MMIO 写 LED
+修改过的版本，课程原始程序与 RARS 输出保留在 `programs/`）。
 
 ## 已转换的功能
 
@@ -47,7 +46,7 @@ risc-v/
 - `sltiu`：I 型 `funct3=011`，立即数符号扩展后按无符号与 rs1 比较。
 - M 扩展乘法（`funct7=0000001`）：`mul`（乘积低 32 位）、`mulh`（有符号×有符号高 32 位）、`mulhsu`（有符号×无符号高 32 位）、`mulhu`（无符号×无符号高 32 位）。
 - M 扩展除法：课程真值表里的 `divu`（`funct3=101`，无符号商）与 `remu`（`funct3=111`，无符号余数）。
-  以上六条乘法/除法指令都由 **多周期单元** `rtl/cpu21_riscv_muldiv.v` 完成（见“时序和使用说明”第 7 条），
+  以上六条乘法/除法指令都由 **多周期单元** `pipelined-cpu/srcs/rtl/cpu21_riscv_muldiv.v` 完成（见“时序和使用说明”第 7 条），
   而不是组合逻辑。
 
 ## 指令编码
@@ -73,7 +72,7 @@ risc-v/
 
 ## MMIO 与外设
 
-外设寄存器映射在数据存储器地址空间，由 `rtl/cpu21_mmio.v` 在 MEM 级译码，
+外设寄存器映射在数据存储器地址空间，由 `pipelined-cpu/srcs/rtl/cpu21_mmio.v` 在 MEM 级译码，
 顶层参数 `LED_ADDR`（默认 `0x0000_1000`）指定 LED 数据寄存器的地址。
 该地址位于 4 KB 数据 RAM（`0x0000`–`0x0FFC`）之外，因此不会与 RAM 冲突。
 
@@ -85,7 +84,7 @@ risc-v/
 具体修改哪几个字节由 `data_wstrb_o` 决定。`data_addr_o` 在命中 MMIO 时不会
 访问外部 RAM；读数据由 `cpu21_mmio` 的输出在顶层与 `data_rdata_i` 做选择。
 
-典型用法（LED 写 `0x12345678`，可用 `tools/rv_asm.py` 汇编）：
+典型用法（LED 写 `0x12345678`，可用 `pipelined-cpu/tools/rv_asm.py` 汇编）：
 
 ```asm
     lui   t0, 0x1            # t0 = LED_ADDR = 0x00001000
@@ -95,9 +94,9 @@ risc-v/
     lw    a0, 0(t0)          # MMIO 读回
 ```
 
-`testbench/programs/mmio_test.asm`（期望值见 `mmio_test.expected`）覆盖了
+`pipelined-cpu/programs/mmio_test.asm`（期望值见 `mmio_test.expected`）覆盖了
 全字写、读回、字节写三种情况。加入新外设（拨码开关、UART 等）时只需在
-`rtl/cpu21_mmio.v` 里扩展地址译码，处理器流水线无需改动。
+`pipelined-cpu/srcs/rtl/cpu21_mmio.v` 里扩展地址译码，处理器流水线无需改动。
 
 ## 顶层端口约定
 
@@ -124,29 +123,29 @@ risc-v/
 
 ## 文件与模块划分
 
-| 文件                                          | 模块                              | 职责                                                             |
-| --------------------------------------------- | --------------------------------- | ---------------------------------------------------------------- |
-| `rtl/cpu21_riscv_redirect_int_bpb.v`          | `cpu21_riscv_redirect_int_bpb`    | 顶层：五级流水寄存器、子模块例化、PC/IF-ID/ID-EX 控制、对外输出  |
-| `rtl/cpu21_riscv_alu.v`                       | `cpu21_riscv_alu`                 | 组合 ALU（加减/移位/逻辑/比较，不做乘除）                        |
-| `rtl/cpu21_riscv_muldiv.v`                    | `cpu21_riscv_muldiv`              | 多周期乘除法单元：32 拍移位迭代，mul/mulh/mulhsu/mulhu/divu/remu |
-| `rtl/cpu21_bpb_8.v`                           | `cpu21_bpb_8`                     | 8 项全相联分支目标缓冲（2 位饱和计数器 + 近似 LRU）              |
-| `rtl/cpu21_riscv_decoder.v`                   | `cpu21_riscv_decoder`             | ID 级组合译码器（操作码`IR[6:2]`）                               |
-| `rtl/cpu21_riscv_regfile.v`                   | `cpu21_riscv_regfile`             | 寄存器堆，`x0` 恒为 0，同周期 WB 写优先旁路                      |
-| `rtl/cpu21_riscv_forward_unit.v`              | `cpu21_riscv_forward_unit`        | EX 级前递网络（EX/MEM 优先于 MEM/WB）                            |
-| `rtl/cpu21_riscv_store_unit.v`                | `cpu21_riscv_store_unit`          | EX 级存储数据对齐：`sw`/`sb` 的写数据与字节写掩码                |
-| `rtl/cpu21_riscv_branch_unit.v`               | `cpu21_riscv_branch_unit`         | EX 级控制流裁决：分支方向/目标、JAL/JALR 重定向                  |
-| `rtl/cpu21_riscv_hazard_unit.v`               | `cpu21_riscv_hazard_unit`         | load-use 冒险、停顿（stall）与冲刷（flush）判定                  |
-| `rtl/cpu21_riscv_irq_ctrl.v`                  | `cpu21_riscv_irq_ctrl`            | 中断采样与优先级、`ustatus`/`uepc` CSR、嵌套返回栈               |
-| `rtl/cpu21_riscv_perf_counters.v`             | `cpu21_riscv_perf_counters`       | 周期/停顿/气泡/分支/预测成功率等统计计数器                       |
-| `rtl/cpu21_mmio.v`                            | `cpu21_mmio`                      | MMIO 外设：LED 数据寄存器（可写、可读回，支持字节写）            |
-| `board/cpu21_board_top.v`                     | `cpu21_board_top`                 | 板级顶层：时钟分频、复位同步、片内 ROM/RAM、引脚外设连接         |
-| `board/cpu21_board_top.xdc`                   | —                                 | Nexys4DDR 引脚约束 + 分频时钟（`create_generated_clock`）        |
-| `board/cpu21_board_rom.vh`                    | —                                 | 片内 ROM 内容（生成文件，`rom[i] = 32'h…;`）                     |
-| `testbench/tb_board_top.v`                    | `tb_board_top`                    | 板级顶层的 RTL 仿真（观察 LED 跑马灯与写入指示）                 |
-| `testbench/tb_no_intr.v`                      | `tb_no_intr`                      | 无中断测试平台（指令集/MMIO 测试，默认加载 benchmark 镜像）      |
-| `testbench/tb_cpu21_riscv_redirect_int_bpb.v` | `tb_cpu21_riscv_redirect_int_bpb` | 中断与分支预测测试平台（默认加载中断测试镜像）                   |
-| `tools/rv_asm.py`                             | —                                 | 迷你汇编器：`.asm` → 机器码 hex（`.lst` 带反汇编清单）           |
-| `tools/hex2vh.py`                             | —                                 | hex →`board/cpu21_board_rom.vh`（`rom[i] = 32'h…;` 初始化语句）  |
+| 文件                                                      | 模块                              | 职责                                                                               |
+| --------------------------------------------------------- | --------------------------------- | ---------------------------------------------------------------------------------- |
+| `pipelined-cpu/srcs/rtl/cpu21_riscv_redirect_int_bpb.v`   | `cpu21_riscv_redirect_int_bpb`    | 顶层：五级流水寄存器、子模块例化、PC/IF-ID/ID-EX 控制、对外输出                    |
+| `pipelined-cpu/srcs/rtl/cpu21_riscv_alu.v`                | `cpu21_riscv_alu`                 | 组合 ALU（加减/移位/逻辑/比较，不做乘除）                                          |
+| `pipelined-cpu/srcs/rtl/cpu21_riscv_muldiv.v`             | `cpu21_riscv_muldiv`              | 多周期乘除法单元：32 拍移位迭代，mul/mulh/mulhsu/mulhu/divu/remu                   |
+| `pipelined-cpu/srcs/rtl/cpu21_bpb_8.v`                    | `cpu21_bpb_8`                     | 8 项全相联分支目标缓冲（2 位饱和计数器 + 近似 LRU）                                |
+| `pipelined-cpu/srcs/rtl/cpu21_riscv_decoder.v`            | `cpu21_riscv_decoder`             | ID 级组合译码器（操作码`IR[6:2]`）                                                 |
+| `pipelined-cpu/srcs/rtl/cpu21_riscv_regfile.v`            | `cpu21_riscv_regfile`             | 寄存器堆，`x0` 恒为 0，同周期 WB 写优先旁路                                        |
+| `pipelined-cpu/srcs/rtl/cpu21_riscv_forward_unit.v`       | `cpu21_riscv_forward_unit`        | EX 级前递网络（EX/MEM 优先于 MEM/WB）                                              |
+| `pipelined-cpu/srcs/rtl/cpu21_riscv_store_unit.v`         | `cpu21_riscv_store_unit`          | EX 级存储数据对齐：`sw`/`sb` 的写数据与字节写掩码                                  |
+| `pipelined-cpu/srcs/rtl/cpu21_riscv_branch_unit.v`        | `cpu21_riscv_branch_unit`         | EX 级控制流裁决：分支方向/目标、JAL/JALR 重定向                                    |
+| `pipelined-cpu/srcs/rtl/cpu21_riscv_hazard_unit.v`        | `cpu21_riscv_hazard_unit`         | load-use 冒险、停顿（stall）与冲刷（flush）判定                                    |
+| `pipelined-cpu/srcs/rtl/cpu21_riscv_irq_ctrl.v`           | `cpu21_riscv_irq_ctrl`            | 中断采样与优先级、`ustatus`/`uepc` CSR、嵌套返回栈                                 |
+| `pipelined-cpu/srcs/rtl/cpu21_riscv_perf_counters.v`      | `cpu21_riscv_perf_counters`       | 周期/停顿/气泡/分支/预测成功率等统计计数器                                         |
+| `pipelined-cpu/srcs/rtl/cpu21_mmio.v`                     | `cpu21_mmio`                      | MMIO 外设：LED 数据寄存器（可写、可读回，支持字节写）                              |
+| `pipelined-cpu/srcs/board/cpu21_board_top.v`              | `cpu21_board_top`                 | 板级顶层：时钟分频、复位同步、片内 ROM/RAM、引脚外设连接                           |
+| `pipelined-cpu/srcs/constrs/cpu21_board_top.xdc`          | —                                 | Nexys4DDR 引脚约束 + 分频时钟（`create_generated_clock`）                          |
+| `pipelined-cpu/srcs/board/cpu21_board_rom.vh`             | —                                 | 片内 ROM 内容（生成文件，`rom[i] = 32'h…;`）                                       |
+| `pipelined-cpu/srcs/tb/tb_board_top.v`                    | `tb_board_top`                    | 板级顶层的 RTL 仿真（观察 LED 跑马灯与写入指示）                                   |
+| `pipelined-cpu/srcs/tb/tb_no_intr.v`                      | `tb_no_intr`                      | 无中断测试平台（指令集/MMIO 测试，默认加载 benchmark 镜像）                        |
+| `pipelined-cpu/srcs/tb/tb_cpu21_riscv_redirect_int_bpb.v` | `tb_cpu21_riscv_redirect_int_bpb` | 中断与分支预测测试平台（默认加载中断测试镜像）                                     |
+| `pipelined-cpu/tools/rv_asm.py`                           | —                                 | 迷你汇编器：`.asm` → 机器码 hex（`.lst` 带反汇编清单）                             |
+| `pipelined-cpu/tools/hex2vh.py`                           | —                                 | hex →`pipelined-cpu/srcs/board/cpu21_board_rom.vh`（`rom[i] = 32'h…;` 初始化语句） |
 
 拆分只调整了模块边界与文件组织，端口、时序与行为完全等价：使用同一 ROM 程序
 在 xsim 下对拆分前后逐周期对比，波形输出与最终统计（周期、停顿、气泡、分支
@@ -175,7 +174,7 @@ BPB/中断观测值）。如果直接把它设为实现顶层，这些端口会�
 
 乘除法原本是 ALU 里的组合运算（`a*b`、`a%b`），实测关键路径约 94 ns（325 级逻辑、
 286 个 CARRY4），在 100 MHz 下必然不收敛，所以之前只能把时钟 16 分频到 6.25 MHz。
-现在乘除法改成了 `rtl/cpu21_riscv_muldiv.v` 里的 **32 拍迭代多周期单元**，关键路径上
+现在乘除法改成了 `pipelined-cpu/srcs/rtl/cpu21_riscv_muldiv.v` 里的 **32 拍迭代多周期单元**，关键路径上
 不再有组合乘/除，也不需要再分频了；但把所有加法器/比较器都换成迭代后，在 100 MHz
 下仍有约 1.1 ns 的违例——那是 **EX 级“分支判决 / 中断保存 → BPB 更新”这条与乘除法
 无关的组合路径**（逻辑只占约 3 ns，剩下 7~8 ns 全是布线）。
@@ -215,12 +214,13 @@ create_generated_clock -name cpu_clk -source [get_ports { clk100 }] \
 ### 演示程序的生成与仿真
 
 ```powershell
-# 1) 汇编 + 生成 ROM 初始化文件（在仓库根目录执行）
-python tools/rv_asm.py testbench/programs/board_demo.asm _tmp/board_demo.hex
-python tools/hex2vh.py _tmp/board_demo.hex board/cpu21_board_rom.vh 1024
+# 在工程目录 pipelined-cpu/ 下执行：
+# 1) 汇编 + 生成 ROM 初始化文件
+python tools/rv_asm.py programs/board_demo.asm _tmp/board_demo.hex
+python tools/hex2vh.py _tmp/board_demo.hex srcs/board/cpu21_board_rom.vh 1024
 
 # 2) 上板顶层的 RTL 仿真（默认程序延时约 20 ms，只需确认第一次写入 LED=0001）
-xvlog rtl/*.v board/cpu21_board_top.v testbench/tb_board_top.v
+xvlog srcs/rtl/*.v srcs/board/cpu21_board_top.v srcs/tb/tb_board_top.v
 xelab -top tb_board_top -snapshot board_sim
 xsim board_sim -tclbatch run_quit.tcl
 ```
@@ -229,20 +229,24 @@ xsim board_sim -tclbatch run_quit.tcl
 每步之间用软件循环延时约 20 ms（50 MHz 下）。仓库里同时提供了两份 ROM 初始化
 文件，由 `BOARD_ROM_FAST` 宏选择（综合流程不会定义该宏）：
 
-| 文件                            | 用途                           | 每步耗时 |
-| ------------------------------- | ------------------------------ | -------- |
-| `board/cpu21_board_rom.vh`      | 综合/上板（默认）              | 约 20 ms |
-| `board/cpu21_board_rom_fast.vh` | 仅仿真：一次跑完整个跑马灯序列 | 2.6 µs   |
+| 文件                                               | 用途                           | 每步耗时 |
+| -------------------------------------------------- | ------------------------------ | -------- |
+| `pipelined-cpu/srcs/board/cpu21_board_rom.vh`      | 综合/上板（默认）              | 约 20 ms |
+| `pipelined-cpu/srcs/board/cpu21_board_rom_fast.vh` | 仅仿真：一次跑完整个跑马灯序列 | 2.6 µs   |
 
 ```powershell
-# 快速版仿真：编译时加上 -d BOARD_ROM_FAST（注意 xvlog/elaborate 都要带）
-xvlog -d BOARD_ROM_FAST rtl/*.v board/cpu21_board_top.v testbench/tb_board_top.v
+# 快速版仿真：编译时加上 -d BOARD_ROM_FAST（xvlog 与 xelab 都要带）
+xvlog -d BOARD_ROM_FAST srcs/rtl/*.v srcs/board/cpu21_board_top.v srcs/tb/tb_board_top.v
 xelab -top tb_board_top -snapshot board_sim_fast -d BOARD_ROM_FAST
 ```
 
-两份文件都由同样的两步生成，只有延时循环的初值不同（把 `board_demo.asm` 里的
-`lui t2, 0x7a` 换成 `addi t2, zero, 64` 再照上面两步走一遍，输出到
-`board/cpu21_board_rom_fast.vh`）。
+两份 ROM 初始化文件由 `programs/board_demo.asm`（默认，≈ 20 ms/步）与
+`programs/board_demo_fast.asm`（快速版，≈ 2.6 µs/步，只差延时循环的初值）生成：
+
+```powershell
+python tools/rv_asm.py programs/board_demo_fast.asm _tmp/board_demo_fast.hex
+python tools/hex2vh.py _tmp/board_demo_fast.hex srcs/board/cpu21_board_rom_fast.vh 1024
+```
 
 ### Vivado 工程设置与实现结果
 
@@ -250,13 +254,12 @@ Vivado 工程 `pipelined-cpu/pipelined-cpu.xpr` 被 `.gitignore` 排除，需要
 
 1. `sources_1` 顶层设为 `cpu21_board_top`（纯 RTL 仿真时也可切回
    `cpu21_riscv_redirect_int_bpb`）；
-2. 加入 `board/cpu21_board_top.v`、`board/cpu21_board_top.xdc`，
-   `board/cpu21_board_rom.vh` 的文件类型设成 `Verilog Header`（不能当普通源码，
+2. 加入 `pipelined-cpu/srcs/board/cpu21_board_top.v`、`pipelined-cpu/srcs/constrs/cpu21_board_top.xdc`，
+   `pipelined-cpu/srcs/board/cpu21_board_rom.vh` 的文件类型设成 `Verilog Header`（不能当普通源码，
    否则会被当成顶层候选）；
 3. 三个 testbench 放在**仿真 fileset**（`sim_1` 顶层 `tb_cpu21_riscv_redirect_int_bpb`、
    `sim_2` 顶层 `tb_no_intr`），不参与综合，因此不会再出现“testbench 被当成顶层”
-   导致的 `[Place 30-494] The design is empty`。仓库里的 `testbench/` 与工程里的
-   `srcs/tb/` 是同一批文件。
+   导致的 `[Place 30-494] The design is empty`。
 
 `xc7a100tcsg324-1` 上的实现结果（乘除法改为多周期单元、`CLK_DIV=2` = 50 MHz）：
 
@@ -274,6 +277,34 @@ CPU 时钟 6.25 MHz → 50 MHz（快 8 倍），并且乘除法不再位于关�
 `.bit`。复位后跑马灯立即从 `0001` 开始逐位左移（演示程序不执行 `ecall`，所以不用
 按 `go`；`go` 只对执行了 `ecall` 停机、等待继续运行的程序有意义），LED16_B 每次写入时点亮。
 
+## 回归测试
+
+工程里带了一个 xsim 回归脚本，在 `pipelined-cpu/` 目录下运行：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\run_regress.ps1
+```
+
+它会按顺序做四件事：
+
+1. 编译 `srcs/rtl/` 下的处理器源码；
+2. 跑 4 个指令测试（`muldiv_test`、`isa_test`、`lui_test`、`mmio_test`），把测试平台
+   打印的 LED 序列与 `programs/*.expected` 逐值比对；
+3. 跑两个流水基线（`tb_no_intr`、`tb_cpu21_riscv_redirect_int_bpb`），打印 FINAL 统计行；
+4. 跑板级顶层（`-d BOARD_ROM_FAST`），检查跑马灯 LED 序列。
+
+最后汇总 PASS/FAIL，并以失败数作为退出码。编译与仿真的中间文件都写在
+`%TEMP%\cpu21_regress` 下，不会污染工程目录；需要 `xvlog`/`xelab`/`xsim` 在 PATH 上。
+
+期望结果（2026-09，多周期乘除法 + `CLK_DIV=2`）：
+
+| 测试 | 期望 |
+| ---- | ---- |
+| muldiv_test / isa_test / lui_test / mmio_test | 13 / 24 / 4 / 5 个 LED 值全部匹配 |
+| tb_no_intr（benchmark，5560 周期） | `stalls=1528 bubbles=1830 cond_taken=639 uncond=71 pred_ok=687 pred_fail=80` |
+| tb_cpu21_riscv_redirect_int_bpb（中断，6003 周期） | `stalls=963 bubbles=1205 cond_taken=547 uncond=28 pred_ok=557 pred_fail=87` |
+| 板级（快速 ROM） | 跑马灯 `0001 → … → 8000` 循环，每步约 2.6 µs |
+
 ## 工程分享（Tcl 一键重建）
 
 `pipelined-cpu/` 已整理成“自包含 + 可直接分享”的工程目录，设计文件都在里面，
@@ -282,7 +313,7 @@ CPU 时钟 6.25 MHz → 50 MHz（快 8 倍），并且乘除法不再位于关�
 ```text
 pipelined-cpu/
 ├─ create_project.tcl              一键重建脚本（用 [info script] 定位自身目录）
-├─ srcs/rtl/*.v                    处理器 RTL（12 个文件）
+├─ srcs/rtl/*.v                    处理器 RTL（13 个文件）
 ├─ srcs/board/*.v|*.vh             板级顶层、片内 ROM 初始化（含 __FAST 仿真版本）
 ├─ srcs/constrs/*.xdc              引脚约束 + 板级母版
 ├─ srcs/tb/*.v                     三个测试平台
@@ -311,19 +342,11 @@ source create_project.tcl
   就停下（看起来像卡死）。
 
 分享前建议删掉生成目录：`*.xpr`、`*.runs`、`*.sim`、`*.cache`、`*.hw`、`*.gen`、
-`*.ip_user_files`、`.Xil`。实测只带 `create_project.tcl` + `srcs/` + `tools/` +
+`*.ip_user_files`、`.Xil`。实测只带 `create_project.tcl` + `srcs/` + `pipelined-cpu/tools/` +
 `programs/` + 说明文档约 **0.3 MB**，在任意路径重建工程并综合成功。
 
-> 仓库根目录的 `rtl/`、`board/`、`testbench/` 是源文件，`pipelined-cpu/srcs/` 里的是
-> 分享用副本。在仓库里改了 RTL/测试平台后，同步一下即可：
->
-> ```powershell
-> Copy-Item rtl\*.v pipelined-cpu\srcs\rtl\ -Force
-> Copy-Item board\cpu21_board_top.v,board\cpu21_board_rom*.vh pipelined-cpu\srcs\board\ -Force
-> Copy-Item board\cpu21_board_top.xdc pipelined-cpu\srcs\constrs\ -Force
-> Copy-Item testbench\tb_*.v pipelined-cpu\srcs\tb\ -Force
-> Copy-Item testbench\rom\*.hex pipelined-cpu\srcs\rom\ -Force
-> ```
+> 源文件只有一份，就在 `pipelined-cpu/srcs/`（`tools/`、`programs/` 同理），
+> 直接在工程目录里改即可，没有需要同步的副本。
 
 也可以用 Vivado 自动生成：
 

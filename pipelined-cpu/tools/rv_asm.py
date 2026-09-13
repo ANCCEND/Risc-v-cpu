@@ -9,7 +9,7 @@
       lw/sw/sb、beq/bne/blt/bge/bltu/bgeu、lui、jal/jalr、ecall、标签、# 注释
 伪指令：print（= lui t6,LED_ADDR>>12 + sw a0,0(t6)，向 MMIO 的 LED 寄存器写入 a0）、
 halt（= addi a7,zero,10 + ecall），各占两个字。
-示例：python tools/rv_asm.py testbench/programs/isa_test.asm out.hex
+示例：python tools/rv_asm.py programs/isa_test.asm srcs/rom/isa_test.hex
 """
 
 import re
