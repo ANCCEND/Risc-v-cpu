@@ -215,7 +215,7 @@ def assemble(lines):
 
 def main():
     src, dst = sys.argv[1], sys.argv[2]
-    with open(src, encoding="utf-8") as f:
+    with open(src, encoding="utf-8-sig") as f:  # 兼容带/不带 BOM
         prog = assemble(f.readlines())
     with open(dst, "w", encoding="ascii") as f:
         for _, _, ws in prog:
