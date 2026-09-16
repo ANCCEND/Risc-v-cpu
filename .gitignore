@@ -1,0 +1,19 @@
+# Vivado 工程生成物不入库；源文件都在 pipelined-cpu/ 下（srcs/、tools/、programs/）
+pipelined-cpu/*
+!pipelined-cpu/srcs/
+!pipelined-cpu/tools/
+!pipelined-cpu/programs/
+!pipelined-cpu/create_project.tcl
+
+# 本地临时目录（仿真脚本、日志、中间文件）
+_tmp/
+_vivado/
+
+# 仿真/综合中间产物
+*.vcd
+*.pb
+*.hex.lst
+.Xil/
+
+# saolei 的构建产物（tools/build.ps1 一键重建，不入库）
+saolei/build/
