@@ -53,6 +53,8 @@ foreach ($f in $files) {
         else {
             $c = $code.IndexOf('//'); if ($c -ge 0) { $code = $code.Substring(0, $c) }
         }
+        # 字符串字面量里的中文是合法的（如 $display("中文")），先去掉再判断
+        $code = $code -replace '"[^"]*"', '""'
 
         $trim = $line.Trim()
 

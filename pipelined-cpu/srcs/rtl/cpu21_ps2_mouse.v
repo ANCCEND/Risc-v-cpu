@@ -110,7 +110,9 @@ module cpu21_ps2_mouse (
                             case (byte_cnt_q)
                                 8'd0: begin
                                     // 标志字节：bit3 必须为 1（否则是鼠标发来的其他响应，丢弃）
-                                    if (frame_q[8:1][3] == 1'b1) begin
+                                    // 数据字节 = frame_q[8:1]，它的 bit3 就是 frame_q[4]
+                                    // （不能写 frame_q[8:1][3]：Verilog-2001 不允许 part-select 再取位）
+                                    if (frame_q[4] == 1'b1) begin
                                         pkt_q[7:0] <= frame_q[8:1];
                                         byte_cnt_q <= 8'd1;
                                     end
@@ -121,9 +123,10 @@ module cpu21_ps2_mouse (
                                 end
                                 8'd2: begin
                                     byte_cnt_q <= 8'd0;
-                                    ev_dx_o    <= frame_q[8:1];   // dy
-                                    ev_dy_o    <= pkt_q[15:8];    // 注意：byte1 是 dx
-                                    ev_btn_o   <= {2'b0, pkt_q[2], pkt_q[1]};  // {middle, right, left}
+                                    ev_dx_o    <= pkt_q[15:8];   // byte1 = dx
+                                    ev_dy_o    <= frame_q[8:1];  // byte2 = dy
+                                    // 与 cpu21_mmio / mmio.h 一致：bit0=左键, bit1=右键, bit2=中键
+                                    ev_btn_o   <= {2'b0, pkt_q[2], pkt_q[1], pkt_q[0]};
                                     ev_valid_o <= 1'b1;
                                 end
                                 default:

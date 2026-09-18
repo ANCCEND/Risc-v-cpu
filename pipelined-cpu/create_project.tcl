@@ -1,6 +1,6 @@
 # ============================================================================
 # cpu21-riscv 流水线 CPU —— 一键重建 Vivado 工程
-#   FPGA：Nexys4DDR / xc7a100tcsg324-1（Vivado 2025.2 实测通过）
+#   FPGA：Nexys4DDR / xc7a100tcsg324-1（Vivado 2020.2 实测：建工程 + 综合均通过）
 #
 # 目录结构（本脚本所在目录就是工程目录）：
 #   create_project.tcl      本脚本
