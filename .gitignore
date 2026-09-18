@@ -15,5 +15,11 @@ _vivado/
 *.hex.lst
 .Xil/
 
+# 在仓库根目录批量跑 Vivado 时产生的日志/命令记录（pipelined-cpu/ 下已被上面的规则忽略）
+vivado*.jou
+vivado*.log
+vivado*.backup.jou
+vivado*.backup.log
+
 # saolei 的构建产物（tools/build.ps1 一键重建，不入库）
 saolei/build/
