@@ -54,6 +54,13 @@ if {[file exists "$origin_dir/$proj_name.xpr"]} {
 }
 
 # ---------------------------------------------------------------- 建工程
+# 只用 -part 建工程，**不依赖"板卡文件"**：Vivado 默认不带 Nexys4DDR 的 board 文件，
+# 所以 GUI 新建向导的 Boards 页里找不到它；board 只影响"选板/板级预设"，
+# 不影响综合与实现（引脚全在 srcs/constrs/*.xdc 里显式约束）。
+# 若以后装了 Digilent 板卡文件（data/boards/board_files/nexys4-ddr），想按板卡建：
+#   create_project $proj_name $origin_dir -part $part_name \
+#       -board_part digilentinc.com:nexys4ddr:part0:1.1
+# （那样工程会记上板卡，别人没装板卡文件就打不开了，所以默认不这么写。）
 create_project $proj_name $origin_dir -part $part_name
 
 # 设计源文件：处理器 RTL + 板级顶层 + 片内 ROM 初始化
