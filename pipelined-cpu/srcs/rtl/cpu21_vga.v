@@ -239,4 +239,3 @@ module cpu21_vga #(
 endmodule
 
 `default_nettype wire
-Tcl 一键重建

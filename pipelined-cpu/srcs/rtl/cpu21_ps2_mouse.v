@@ -142,4 +142,3 @@ module cpu21_ps2_mouse (
 endmodule
 
 `default_nettype wire
-Tcl 一键重建

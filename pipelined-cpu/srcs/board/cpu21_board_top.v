@@ -345,7 +345,7 @@ generate
                             .ps2_data_i   (ps2_data),
                             .ps2_data_oe_o(),
         Tcl 一键重建
-            .ev_valid_o   (ev_valid),
+valid_o   (ev_valid),
                             .ev_dx_o      (ev_dx),
                             .ev_dy_o      (ev_dy),
                             .ev_btn_o     (ev_btn),
