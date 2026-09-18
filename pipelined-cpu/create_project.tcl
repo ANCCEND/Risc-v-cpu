@@ -64,6 +64,10 @@ add_files -norecurse -fileset sources_1 [list \
 set_property file_type {Verilog Header} \
   [get_files "$origin_dir/srcs/board/cpu21_board_rom.vh"]
 
+# 默认跑哪个内置程序：1 = 扫雷（定义宏 SAOLEI_ROM），0 = 走马灯 demo。
+# 只有 cpu21_saolei_rom.vh 存在且 use_saolei = 1 时才会定义宏。
+set use_saolei 1
+
 # 扫雷程序的 ROM 初始化（由 saolei/tools/build.ps1 生成，可能还不存在）。
 # 综合/仿真时定义宏 SAOLEI_ROM 就会用它替换上面的跑马灯 ROM。
 set saolei_rom "$origin_dir/srcs/board/cpu21_saolei_rom.vh"
@@ -72,6 +76,15 @@ if {[file exists $saolei_rom]} {
   set_property file_type {Verilog Header} [get_files $saolei_rom]
 } else {
   puts "NOTE: 还没有 $saolei_rom —— 需要先跑 saolei/tools/build.ps1 生成"
+}
+
+# 关键：sources_1 定义 SAOLEI_ROM，cpu21_board_top.v 里的 `ifdef 链才会用扫雷 ROM
+# （该宏只影响综合用的 sources_1，仿真 fileset 仍各自用 tb 自带的 ROM）
+if {$use_saolei && [file exists $saolei_rom]} {
+  set_property verilog_define {SAOLEI_ROM} [get_filesets sources_1]
+  puts "NOTE: sources_1 已定义 SAOLEI_ROM —— 上板跑扫雷；想跑走马灯把本脚本里 use_saolei 改成 0"
+} else {
+  puts "NOTE: 未定义 SAOLEI_ROM —— 上板跑走马灯 demo"
 }
 
 # 约束（cpu21_board_top.xdc 是引脚与分频时钟约束）
@@ -109,6 +122,7 @@ foreach fs {sim_1 sim_2} {
 # ---------------------------------------------------------------- 结果汇总
 puts "工程已创建：$origin_dir/$proj_name.xpr"
 puts "  sources_1 顶层 = cpu21_board_top（上板：时钟分频 + 片内 ROM/RAM + 引脚）"
+puts "  sources_1 程序 = [expr {$use_saolei && [file exists $saolei_rom] ? {扫雷 (SAOLEI_ROM)} : {走马灯 demo}}]"
 puts "  sim_1     顶层 = tb_cpu21_riscv_redirect_int_bpb（中断/分支预测）"
 puts "  sim_2     顶层 = tb_no_intr（指令集测试，ROM 镜像在 srcs/rom/）"
 puts "  下一步：Run Synthesis → Run Implementation → Generate Bitstream，或 Run Simulation"
