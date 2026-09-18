@@ -39,12 +39,12 @@ module cpu21_ps2_mouse (
         output reg  [15:0] rx_count_o
     );
 
-    // 开漏：oe = 1 时把线拉低，否则高阻（外部上拉）
-    assign ps2_clk_oe_o  = 1'b0;  // 本设计只接收，不主动拉低时钟（除了初始化）
-    assign ps2_data_oe_o = init_oe;
-    。本模块只接收，两条线都不驱动。
-     assign ps2_clk_oe_o  = 1'b0;
-    assign ps2_data_oe_o = 1'b02_data_s1, ps2_data_s2;
+    // 开漏：oe = 1 时把线拉低，否则高阻（外部上拉）。本模块只接收，两条线都不驱动。
+    assign ps2_clk_oe_o  = 1'b0;
+    assign ps2_data_oe_o = 1'b0;
+
+    // 两级同步
+    reg ps2_clk_s1, ps2_clk_s2, ps2_data_s1, ps2_data_s2;
     always @(posedge clk or posedge reset) begin
         if (reset) begin
             ps2_clk_s1  <= 1'b1;
