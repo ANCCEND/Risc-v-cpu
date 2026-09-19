@@ -71,9 +71,19 @@ add_files -norecurse -fileset sources_1 [list \
 set_property file_type {Verilog Header} \
   [get_files "$origin_dir/srcs/board/cpu21_board_rom.vh"]
 
-# 默认跑哪个内置程序：1 = 扫雷（定义宏 SAOLEI_ROM），0 = 走马灯 demo。
-# 只有 cpu21_saolei_rom.vh 存在且 use_saolei = 1 时才会定义宏。
-set use_saolei 1
+# 默认跑哪个内置程序：中断测试程序优先，其次是扫雷，最后是走马灯 demo。
+# 修改下面两个开关即可切换板上程序；同一时间只应启用一个。
+set use_intrupt_ccab 1
+set use_saolei 0
+
+# 中断测试程序的 ROM 初始化。
+set intrupt_ccab_rom "$origin_dir/srcs/board/risc-v-intrupt-ccab.vh"
+if {[file exists $intrupt_ccab_rom]} {
+  add_files -norecurse -fileset sources_1 [list $intrupt_ccab_rom]
+  set_property file_type {Verilog Header} [get_files $intrupt_ccab_rom]
+} else {
+  puts "NOTE: 还没有 $intrupt_ccab_rom"
+}
 
 # 扫雷程序的 ROM 初始化（由 saolei/tools/build.ps1 生成，可能还不存在）。
 # 综合/仿真时定义宏 SAOLEI_ROM 就会用它替换上面的跑马灯 ROM。
@@ -87,7 +97,10 @@ if {[file exists $saolei_rom]} {
 
 # 关键：sources_1 定义 SAOLEI_ROM，cpu21_board_top.v 里的 `ifdef 链才会用扫雷 ROM
 # （该宏只影响综合用的 sources_1，仿真 fileset 仍各自用 tb 自带的 ROM）
-if {$use_saolei && [file exists $saolei_rom]} {
+if {$use_intrupt_ccab && [file exists $intrupt_ccab_rom]} {
+  set_property verilog_define {RISC_V_INTRUPT_CCAB_ROM} [get_filesets sources_1]
+  puts "NOTE: sources_1 已定义 RISC_V_INTRUPT_CCAB_ROM —— 上板跑 risc-v-intrupt-ccab"
+} elseif {$use_saolei && [file exists $saolei_rom]} {
   set_property verilog_define {SAOLEI_ROM} [get_filesets sources_1]
   puts "NOTE: sources_1 已定义 SAOLEI_ROM —— 上板跑扫雷；想跑走马灯把本脚本里 use_saolei 改成 0"
 } else {
@@ -129,7 +142,14 @@ foreach fs {sim_1 sim_2} {
 # ---------------------------------------------------------------- 结果汇总
 puts "工程已创建：$origin_dir/$proj_name.xpr"
 puts "  sources_1 顶层 = cpu21_board_top（上板：时钟分频 + 片内 ROM/RAM + 引脚）"
-puts "  sources_1 程序 = [expr {$use_saolei && [file exists $saolei_rom] ? {扫雷 (SAOLEI_ROM)} : {走马灯 demo}}]"
+if {$use_intrupt_ccab && [file exists $intrupt_ccab_rom]} {
+  set selected_program {risc-v-intrupt-ccab (RISC_V_INTRUPT_CCAB_ROM)}
+} elseif {$use_saolei && [file exists $saolei_rom]} {
+  set selected_program {扫雷 (SAOLEI_ROM)}
+} else {
+  set selected_program {走马灯 demo}
+}
+puts "  sources_1 程序 = $selected_program"
 puts "  sim_1     顶层 = tb_cpu21_riscv_redirect_int_bpb（中断/分支预测）"
 puts "  sim_2     顶层 = tb_no_intr（指令集测试，ROM 镜像在 srcs/rom/）"
 puts "  下一步：Run Synthesis → Run Implementation → Generate Bitstream，或 Run Simulation"
