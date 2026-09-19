@@ -53,7 +53,10 @@ module cpu21_board_top #(
         // 所以不会掩盖时序违例（约束偏严）。
         parameter integer        CLK_DIV_INTRUPT = 32,
         // 鼠标事件源：0 = 板上 5 向按键（免外设，默认）；1 = PS/2 鼠标（Pmod JA）
-        parameter integer        USE_PS2_MOUSE   = 0
+        parameter integer        USE_PS2_MOUSE   = 0,
+        // 5 向按键去抖的采样周期（CPU 周期数）：上板默认 50000（1 ms @50 MHz）。
+        // 仿真里可以传一个小值，让"按一下"在几十微秒内就被识别。
+        parameter integer        POINTER_SAMPLE_DIV = 50000
     ) (
         input  wire        clk100,   // E3
         input  wire        rst_n,    // C12：CPU_RESETN，低有效
@@ -451,7 +454,7 @@ module cpu21_board_top #(
         end
         else begin : g_btn
             cpu21_pointer #(
-                              .SAMPLE_DIV(50000)
+                              .SAMPLE_DIV(POINTER_SAMPLE_DIV)
                           ) u_ptr (
                               .clk       (clk_cpu),
                               .reset     (reset),

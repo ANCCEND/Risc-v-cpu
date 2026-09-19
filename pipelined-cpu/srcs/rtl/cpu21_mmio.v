@@ -96,8 +96,10 @@ module cpu21_mmio #(
     wire sel_seg   = (addr_i[31:2] == SEG_ADDR[31:2]);
     wire sel_mouse = (addr_i[31:8] == MOUSE_BASE[31:8]) && (addr_i[7:6] == 2'b00);
     wire sel_disp  = (addr_i[31:8] == DISP_BASE[31:8])  && (addr_i[7:6] == 2'b01);
-    // 显存窗口 0x2000 - 0x27FF（addr[12]=1 且 addr[11]=0）
-    wire sel_fb    = (addr_i[31:13] == 19'd0) && addr_i[12] && !addr_i[11];
+    // 显存窗口 0x2000 - 0x27FF：bit13=1、bit12=0、bit11=0，高位全 0
+    // （原来写成 addr[12] && !addr[11]，要求 bit12=1 —— 那是 0x1000-0x17FF，
+    //   于是 0x2000+ 的读写全都不命中、而鼠标/显示寄存器写反而落进了显存）
+    wire sel_fb    = (addr_i[31:14] == 18'd0) && addr_i[13] && !addr_i[12] && !addr_i[11];
 
     wire [3:0] midx    = addr_i[5:2];
     wire [3:0] didx    = addr_i[5:2];
