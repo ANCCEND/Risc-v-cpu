@@ -11,8 +11,9 @@
 # WHAT IT CHECKS
 #   1) a line inside .v/.vh/.xdc that has non-ASCII characters *outside* a comment
 #      (i.e. real code position) -> corruption;
-#   2) a line that looks like pasted prose/markdown (leading "|", "**", or a line
-#      that is bare text after `endmodule`).
+#   2) a line that looks like pasted prose/markdown (leading "|", "**", or a bare
+#      "#" that is NOT a Verilog delay/parameter override: #10, #(expr), #delay are
+#      legal Verilog, so only "#" followed by something else (space, CJK...) is flagged).
 #
 # USAGE (from the repository root or from pipelined-cpu/):
 #   powershell -ExecutionPolicy Bypass -File pipelined-cpu\tools\check_rtl_text.ps1
@@ -71,7 +72,9 @@ foreach ($f in $files) {
         }
 
         # ---- check 2: pasted prose / markdown leftovers ----
-        if ($trim -match '^\||^\*\*|^#[^0-9#]' -and $f.Extension -ne '.xdc') {
+        # 注意：.v/.vh 里 "#" 是合法的延时语法（#10 / #(expr) / #delay），
+        # 只有 "#" 后面跟着空格/中文等非代码字符才当成注释残留。
+        if ($trim -match '^\||^\*\*|^#[^0-9(A-Za-z_]' -and $f.Extension -ne '.xdc') {
             Write-Output ("!! $rel`:$lineNo  looks like pasted prose:")
             Write-Output ("        " + $trim)
             $bad++

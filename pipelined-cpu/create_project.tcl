@@ -134,8 +134,8 @@ set_property file_type {Verilog Header} \
 #   use_intrupt_ccab  = 1 -> 上一版中断测试（programs/risc-v-intrupt-ccab.*）
 #   use_saolei        = 1 -> 扫雷（saolei/tools/build.ps1 生成）
 #   三个都为 0            -> 走马灯 demo
-set use_intrupt_sllsb 1
-set use_intrupt_ccab 0
+set use_intrupt_sllsb 0
+set use_intrupt_ccab 1
 set use_saolei 0
 
 # 中断测试程序的 ROM 初始化。
