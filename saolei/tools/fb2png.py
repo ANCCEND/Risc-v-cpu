@@ -4,6 +4,7 @@
 用法:
     py saolei/tools/fb2png.py <dump.txt> [输出.png]
     py saolei/tools/fb2png.py --term <dump.txt>      # 只在终端打印彩色棋盘（交互玩扫雷用）
+    py saolei/tools/fb2png.py --quiet <dump.txt> [输出.png]   # 只写 PNG，不打印任何东西
 
 dump 格式（tb_saolei.v 里的 dump_fb 任务生成）:
     CURSOR <row> <col>
@@ -158,8 +159,14 @@ def draw_term(fb, cur, cursor_box, note=""):
 def main():
     args = list(sys.argv[1:])
     term_only = "--term" in args
+    quiet = "--quiet" in args
     if term_only:
         args.remove("--term")
+    if quiet:
+        args.remove("--quiet")
+    if quiet:                               # 只出图不说话（给脚本批量截图用）
+        import os
+        sys.stdout = open(os.devnull, "w")
     if not args:
         raise SystemExit(__doc__)
     src = args[0]
