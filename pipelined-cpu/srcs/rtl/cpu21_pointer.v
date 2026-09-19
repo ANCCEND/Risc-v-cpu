@@ -76,16 +76,20 @@ module cpu21_pointer #(
     reg [4:0] sel;
     always @* begin
         sel = 5'b0;
+        // 注意：sel 的每一位必须和下面的输出一致，也必须和 pend_next 一一对应！
+        //   sel[4]=点击  sel[3]=上(-dy)  sel[2]=下(+dy)  sel[1]=左(-dx)  sel[0]=右(+dx)
+        // 而且 press_pend_q <= pend_next & ~sel 要求 sel 的位数与 pend_next 同域，
+        // 否则被选中的那一位清不掉、ev_valid_o 会永久为 1（中断线一直挂着）。
         if (pend_next[4])
             sel = 5'b10000;       // BTNC：点击
         else if (pend_next[3])
-            sel = 5'b01000;  // BTNU：上
+            sel = 5'b01000;       // BTNU：上
         else if (pend_next[2])
-            sel = 5'b00010;  // BTND：下
+            sel = 5'b00100;       // BTND：下
         else if (pend_next[1])
-            sel = 5'b00001;  // BTNL：左
+            sel = 5'b00010;       // BTNL：左
         else if (pend_next[0])
-            sel = 5'b00100;  // BTNR：右
+            sel = 5'b00001;       // BTNR：右
     end
 
     always @(posedge clk or posedge reset) begin

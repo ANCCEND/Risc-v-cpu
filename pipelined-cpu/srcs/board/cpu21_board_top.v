@@ -180,7 +180,14 @@ module cpu21_board_top #(
     wire frame_tick;
     wire [15:0] sw_vec = {12'b0, sw_flag, irq_sw};
     // 中断连线：SW0 与鼠标共用一个入口，SW1 与"关卡入口"共用一个入口。
-    wire [2:0] irq_vec = {irq_sw[2], (level_irq | irq_sw[1]), (mouse_irq | irq_sw[0])};
+    // 中断线对应关系（必须与 saolei/sw/linker.ld、mmio.h 的约定一致）：
+    //   irq_vec[0] = IRQ1 -> 入口 0x100 = 关卡（游戏），由 LEVEL 软件中断拉起
+    //   irq_vec[1] = IRQ2 -> 入口 0x200 = 鼠标读取，由事件 FIFO 非空拉起
+    //   irq_vec[2] = IRQ3 -> 入口 0x300 = 备用
+    // （原来 mouse 接在 [0]、level 接在 [1]，正好对调：第一个鼠标事件会跳进关卡
+    //   入口把棋盘画出来，而鼠标 ISR 永不执行，FIFO 不弹空、中断线恒高 —— 于是
+    //   只能收到一次事件。拨码开关 SW[2:0] 仍按位 OR 进来，兼容原中断测试程序。）
+    wire [2:0] irq_vec = {irq_sw[2], (mouse_irq | irq_sw[1]), (level_irq | irq_sw[0])};
 
     // ---------------------------------------------------------------------------
     // 指令 ROM：组合读（未用到的地址填 NOP）
@@ -195,6 +202,7 @@ module cpu21_board_top #(
         // 扫雷程序（由 saolei/tools/build.ps1 生成的 cpu21_saolei_rom.vh）。
         // 综合/仿真时定义宏 SAOLEI_ROM 即可切换到这个程序；不定义就是下面的跑马灯。
 `include "cpu21_saolei_rom.vh"
+
         `elsif RISC_V_INTRUPT_CCAB_ROM
                // 中断综合测试程序：三个中断入口由镜像中的实际标签位置决定。
 `include "risc-v-intrupt-ccab.vh"
