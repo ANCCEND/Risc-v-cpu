@@ -34,6 +34,22 @@
 set script_dir [file dirname [file normalize [info script]]]
 set fb2png     [file normalize [file join $script_dir .. .. saolei tools fb2png.py]]
 
+# 找系统 Python：xsim 的 PATH 里带着 Vivado 自带的 python3.8，直接 exec py 会撞上它
+# （SRE module mismatch），所以用绝对路径优先。
+proc find_python {} {
+    foreach ver {314 313 312 311 310} {
+        set c [file join $::env(LOCALAPPDATA) Programs Python "Python$ver" python.exe]
+        if {[file exists $c]} { return $c }
+    }
+    return "py"
+}
+set python [find_python]
+# xsim 的进程环境里带着 Vivado 的 PYTHONHOME，会让**系统 python** 也去 Vivado 的
+# lib 里找模块（SRE module mismatch）。清掉它，子进程才不会继承。
+catch { unset ::env(PYTHONHOME) }
+catch { unset ::env(PYTHONPATH) }
+puts "  (python: $python)"
+
 # 按键字符 -> 人类可读的动作（只用于回显）
 array set KEYNAME {
     c "左键点击"   u "上"   w "上"   d "下"   s "下"
@@ -56,12 +72,12 @@ if {![file exists "cmd.txt"]} {
 
 # 把 now.txt 渲染到终端（ANSI 彩色棋盘）
 proc render {} {
-    global fb2png
+    global fb2png python
     if {![file exists "now.txt"]} {
         puts "  (now.txt not ready yet - run a bit first)"
         return
     }
-    if {[catch { exec py $fb2png --term now.txt >@stdout 2>@stderr } err]} {
+    if {[catch { exec $python $fb2png --term now.txt >@stdout 2>@stderr } err]} {
         puts "  render failed: $err"
         puts "  try manually: py \"$fb2png\" --term now.txt"
     }
@@ -85,11 +101,11 @@ file mkdir $shot_dir
 set shot_n 0
 
 proc save_shot {tag} {
-    global fb2png shot_dir
+    global fb2png shot_dir python
     if {![file exists "now.txt"]} { return }
     incr ::shot_n
     set name [format "%s/%03d_%s.png" $shot_dir $::shot_n $tag]
-    if {[catch { exec py $fb2png --quiet now.txt $name } err]} {
+    if {[catch { exec $python $fb2png --quiet now.txt $name } err]} {
         puts "     (screenshot failed: $err)"
         return
     }

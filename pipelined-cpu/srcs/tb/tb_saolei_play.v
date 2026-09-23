@@ -189,8 +189,8 @@ module tb_saolei_play;
                 $fwrite(df, "CURSOR %0d %0d\n",
                         dut.u_vga.cursor_i[12:8], dut.u_vga.cursor_i[4:0]);
                 $fwrite(df, "CTRL 0x%02X\n", dut.u_vga.ctrl_i[7:0]);
-                $fwrite(df, "FB 1200\n");
-                for (w2 = 0; w2 < 300; w2 = w2 + 1)
+                $fwrite(df, "FB 2400\n");
+                for (w2 = 0; w2 < 600; w2 = w2 + 1)
                     for (b2 = 0; b2 < 4; b2 = b2 + 1)
                         $fwrite(df, "%02X\n", dut.fb[w2][b2*8 +: 8]);
                 $fclose(df);
