@@ -199,7 +199,8 @@ static void draw_all_covered(void)
 
 static void update_cursor_reg(void)
 {
-    REG_W(REG_CURSOR) = (cur_c & 31u) | ((cur_r & 31u) << 8);
+    /* 列用 6 位（0..39）：hard 棋盘宽 30，光标列能到 35，掩 31 会把它变成 3 */
+    REG_W(REG_CURSOR) = (cur_c & 63u) | ((cur_r & 31u) << 8);
 }
 
 static void set_bg(unsigned color)

@@ -280,7 +280,9 @@ module cpu21_vga #(
   //   VGA 上和图里都能一眼看到指针。想改回闪动：把 blink_q 加回来，
   //   再在 cursor_box 里与上 blink 即可。
   // ---------------------------------------------------------------------------
-  wire cursor_here = (cursor_i[4:0] == ccol) && (cursor_i[12:8] == crow);
+  // 列必须比 6 位（0..39）：hard 难度的棋盘宽 30，光标能到列 35，
+  // 以前这里只取 [4:0]，35 被当成 3，光标会“跳回最左边”。
+  wire cursor_here = (cursor_i[5:0] == ccol) && (cursor_i[12:8] == crow);
   wire on_border = (hx[3:0] < 4'd2) || (hx[3:0] > 4'd13) || (vy[3:0] < 4'd2) || (vy[3:0] > 4'd13);
   wire cursor_box = cursor_here && ctrl_i[0] && on_border;
 
