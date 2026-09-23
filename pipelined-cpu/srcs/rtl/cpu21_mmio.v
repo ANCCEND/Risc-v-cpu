@@ -42,7 +42,7 @@
 // -----------------------------------------------------------------------------
 module cpu21_mmio #(
     parameter [31:0] LED_ADDR = 32'h0000_1000,
-    parameter integer FB_WORDS = 300,
+    parameter integer FB_WORDS = 600,   // 600 字 = 2400 字节（40x30 格，每格 2 字节）
     parameter integer FIFO_DEPTH = 16
 ) (
     input  wire        clk,

@@ -48,7 +48,11 @@ module cpu21_riscv_redirect_int_bpb #(
         // MMIO：LED 数据寄存器地址（默认 0x0000_1000，位于 4 KB 数据 RAM 之外）。
         parameter [31:0] LED_ADDR = 32'h0000_1000,
         // ustatus 复位值。详见 cpu21_riscv_irq_ctrl 中的说明。
-        parameter [31:0] USTATUS_INIT = 32'h0000_0001
+        parameter [31:0] USTATUS_INIT = 32'h0000_0001,
+        // 显存字数：600 字 = 2400 字节 = 40x30 格、每格 2 字节（字形 + 颜色）。
+        // 必须传给 cpu21_mmio：它的 fb_ok 是 (fb_widx < FB_WORDS)，不传就会
+        // 把显存写卡在前 300 字（前 15 行），屏幕下半部分永远刷不出来。
+        parameter integer FB_WORDS = 600
     ) (
         input wire        clk,
         input wire        reset,
@@ -69,7 +73,7 @@ module cpu21_riscv_redirect_int_bpb #(
         output wire [31:0] seg_data_o,        // 七段数码管：8 位十六进制数
         output wire        seg_valid_o,
         output wire        fb_we_o,           // 显存写端口（板级顶层的双口 RAM）
-        output wire [ 9:0] fb_waddr_o,        // 显存字地址（0..299）
+        output wire [ 9:0] fb_waddr_o,        // 显存字地址（0..599）
         output wire [31:0] fb_wdata_o,
         output wire [ 3:0] fb_wstrb_o,
         input  wire [31:0] fb_rdata_i,        // 显存读回（组合）
@@ -479,7 +483,8 @@ module cpu21_riscv_redirect_int_bpb #(
     wire        mmio_rdata_hit;
 
     cpu21_mmio #(
-                   .LED_ADDR(LED_ADDR)
+                   .LED_ADDR(LED_ADDR),
+                   .FB_WORDS(FB_WORDS)
                ) u_mmio (
                    .clk        (clk),
                    .reset      (reset),
