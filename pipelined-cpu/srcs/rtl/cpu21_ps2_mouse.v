@@ -4,15 +4,20 @@
 // -----------------------------------------------------------------------------
 // cpu21_ps2_mouse —— 可选的真鼠标输入：PS/2 鼠标（Digilent Pmod PS2 插在 JA 上）。
 //
-// JA[1] = PS/2 DATA，JA[2] = PS/2 CLK（两条线都需要上拉，见 XDC 里的 PULLUP）。
+// JA[1] = PS/2 DATA，JA[2] = PS/2 CLK（两条线都需要上拉）。当前 XDC 把 ps2_clk /
+// ps2_data 接到板载 USB HID 口的 PS/2 侧（F4 / B2），也可以改回 JA（C17 / D18）。
 //
-// 注意：本模块没有在真实硬件上验证过（作者手头没有 PS/2 鼠标），如果你不用真
-// 鼠标，请让顶层用 cpu21_pointer（5 向按键）作为事件源即可，C 程序完全不用改。
-// 板级顶层 cpu21_board_top 用参数 USE_PS2_MOUSE 选择这两者。
+// 注意：接收/解析逻辑（包括帧对齐与奇校验）已由 srcs/tb/tb_ps2_mouse.v 仿真验证；
+// 板上那一侧能不能收到数据，取决于板载 USB→PS/2 桥接芯片是否肯转发你插的设备。
+// 如果你不用真鼠标，请让顶层用 cpu21_pointer（5 向按键）作为事件源即可，
+// C 程序完全不用改。板级顶层 cpu21_board_top 用参数 USE_PS2_MOUSE 选择这两者。
 //
 // 实现内容：
 //   1) 接收：在 ps2_clk 的下降沿采样 ps2_data，收满 11 位（起始 0 + 8 数据
 //      LSB 先 + 奇校验 + 停止 1）后校验并拼成 3 字节一包；
+//      frame_q[i] = 这一帧的第 i 位（0 起始、1..8 = d0..d7、9 校验、10 停止），
+//      所以字节 = frame_q[8:1]（frame_q[1] 就是 d0），校验 = frame_q[9]。
+//      注意 PS/2 是**奇校验**：data + parity 9 位里 1 的个数为奇数。
 //   2) 解析：byte0 = 标志（bit0 左键、bit1 右键、bit3 固定 1），byte1 = dx，
 //      byte2 = dy，bit7 为符号位；
 //   3) 上报：当 dx/dy 非 0 或按键状态变化时产生一个事件（单位与
@@ -76,9 +81,9 @@ module cpu21_ps2_mouse (
     reg [7:0]  dx_q, dy_q;
     reg [4:0]  btn_q;        // {4'b0, middle, right, left} -> 只取低 3 位使用
 
-    // 校验：11 位中 1 的个数应为奇数（奇校验）
-    function automatic odd_parity_ok(input [10:0] f);
-        odd_parity_ok = ^{f[9:1]};  // data + parity 共 9 位，1 的个数应为偶数
+    // 校验：PS/2 是**奇校验**，data 8 位 + parity 位共 9 位里 1 的个数应为奇数
+    function automatic parity_ok(input [8:0] dp);   // dp = {parity, d7..d0}
+        parity_ok = ^dp;
     endfunction
 
     always @(posedge clk or posedge reset) begin
@@ -95,17 +100,20 @@ module cpu21_ps2_mouse (
             ev_valid_o <= 1'b0;
 
             if (clk_fall) begin
-                if (bit_cnt_q == 4'd0 && ps2_data_s2 == 1'b0) begin
-                    // 起始位有效，开始收
-                    frame_q   <= {ps2_data_s2, frame_q[10:1]};
-                    bit_cnt_q <= 4'd1;
+                // frame_q[i] = 这一帧的第 i 位：0 = 起始，1..8 = 数据 d0..d7（LSB 先），
+                //              9 = 校验，10 = 停止。按”位的下标“存，不要再整体右移：
+                // 右移的话停止位还没进来就先去判 frame_q[10]，判到的是校验位。
+                if (bit_cnt_q == 4'd0) begin
+                    if (ps2_data_s2 == 1'b0)  // 起始位有效，开始收
+                        bit_cnt_q <= 4'd1;
                 end
-                else if (bit_cnt_q != 4'd0) begin
-                    frame_q <= {ps2_data_s2, frame_q[10:1]};
+                else begin
+                    frame_q[bit_cnt_q] <= ps2_data_s2;
                     if (bit_cnt_q == 4'd10) begin
                         bit_cnt_q <= 4'd0;
-                        // f = {停止, 校验, 8 数据, 起始}，这里只关心数据与校验
-                        if (odd_parity_ok(frame_q) && (frame_q[10] == 1'b1)) begin
+                        // 停止位就是刚采到的这一位（frame_q[10] 本拍还没更新到），
+                        // 校验查 data + parity 的奇校验
+                        if ((ps2_data_s2 == 1'b1) && parity_ok(frame_q[9:1])) begin
                             rx_count_o <= rx_count_o + 16'd1;
                             case (byte_cnt_q)
                                 8'd0: begin
