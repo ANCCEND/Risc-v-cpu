@@ -1,7 +1,7 @@
 /* -----------------------------------------------------------------------------
  * saolei.c —— 纯 C 扫雷（RV32IM 子集：只用这颗核实现了的指令）
  *
- * 显示：把每个格子写成显存里的 1 个字节（MMIO 0x2000 起）
+ * 显示：把每个格子写成显存里的 2 个字节（MMIO 0x2000 起）
  * 输入：鼠标事件（中断驱动）——中断里搬到软件队列，主循环在下面处理
  *
  * 针对这颗 CPU 的硬约束（很重要，改代码时别踩）：
@@ -13,15 +13,14 @@
  *      所以本文件所有索引运算都用"2 的幂 + 移位/掩码"，一次除法都不用。
  *   4) 没有 fence/ebreak 等；中断返回是 uret（在 isr.c 里）。
  *
- * 棋盘：16 x 16，40 颗雷（16 是 2 的幂 => 索引全用移位，颜色/字形查表也不用除法）
+ * 棋盘：16 x 16，雷数可选 20/40/60（16 是 2 的幂 => 索引全用移位）
  * 网格：40 列 x 30 行，棋盘居中放在 (行 7..22, 列 12..27)
  * ---------------------------------------------------------------------------*/
 #include "mmio.h"
 
-#define BW 16u           /* 棋盘宽（格） */
-#define BH 16u           /* 棋盘高（格） */
-#define NCELLS (BW * BH) /* 256 */
-#define NMINES 40u
+#define BW 16u                  /* 棋盘宽（格） */
+#define BH 16u                  /* 棋盘高（格） */
+#define NCELLS (BW * BH)        /* 256 */
 #define BM_WORDS (NCELLS / 32u) /* 8 */
 
 #define BOARD_C0 12u /* 棋盘左上角在网格里的列 */
@@ -42,6 +41,8 @@ static unsigned opened_cnt;
 static unsigned flags_cnt;
 static unsigned g_state;
 static unsigned g_first_done;
+static unsigned g_mines;
+static unsigned g_difficulty;
 static unsigned rnd_state;
 static unsigned cur_r, cur_c;  /* 光标所在的网格格 */
 static int acc_x, acc_y;       /* 指针累积量（1/8 格，有符号） */
@@ -67,7 +68,7 @@ static void bclr(unsigned *bm, unsigned i)
 
 static void draw_cell(unsigned gr, unsigned gc, unsigned glyph, unsigned color)
 {
-    fb_write(gr * GRID_COLS + gc, CELL(glyph, color));
+    fb_write_cell(gr * GRID_COLS + gc, glyph, color);
 }
 
 /* 把棋盘格 (r,c) 画出来 */
@@ -118,6 +119,15 @@ static unsigned rnd_next(void)
     return rnd_state >> 16;
 }
 
+static unsigned difficulty_mines(unsigned difficulty)
+{
+    if (difficulty == 0u)
+        return 20u;
+    if (difficulty == 2u)
+        return 60u;
+    return 40u;
+}
+
 /* ============================ 画面 ============================ */
 
 static void clear_screen(void)
@@ -125,7 +135,7 @@ static void clear_screen(void)
     unsigned i;
     for (i = 0u; i < (GRID_COLS * GRID_ROWS); i = i + 1u)
     {
-        fb_write(i, 0u);
+        fb_write_cell(i, G_BLANK, C_BLACK);
     }
 }
 
@@ -278,7 +288,7 @@ static void reveal_at(unsigned i)
         }
     }
 
-    if (opened_cnt == (NCELLS - NMINES))
+    if (opened_cnt == (NCELLS - g_mines))
         win();
 }
 
@@ -288,7 +298,7 @@ static void place_mines(unsigned safe)
     unsigned sr = safe >> 4;
     unsigned sc = safe & 15u;
 
-    while (placed < NMINES)
+    while (placed < g_mines)
     {
         i = rnd_next() & 255u; /* NCELLS = 256，正好 2 的幂，不需要取模 */
         r = i >> 4;
@@ -347,7 +357,7 @@ static void toggle_flag(void)
         flags_cnt = flags_cnt + 1u;
         draw_tile(r, c, G_FLAG, C_YELLOW);
     }
-    REG_W(LED_ADDR) = NMINES - flags_cnt;
+    REG_W(LED_ADDR) = g_mines - flags_cnt;
 }
 
 /* ============================ 鼠标事件 ============================ */
@@ -385,6 +395,11 @@ static unsigned g_exit;     /* 关卡内请求返回 */
 #define START_R 20u
 #define START_C0 17u
 #define START_C1 22u
+#define DIFF_EASY_R 14u
+#define DIFF_NORMAL_R 16u
+#define DIFF_HARD_R 18u
+
+static void draw_start_screen(void);
 
 /* 背景用：光标可以在整个画面上移动 */
 static void move_cursor_screen(int dr, int dc)
@@ -420,10 +435,29 @@ static void handle_event(unsigned ev)
     { /* 左键 */
         if (g_in_level == 0u)
         {
+            if (cur_r == DIFF_EASY_R)
+            {
+                g_difficulty = 0u;
+                draw_start_screen();
+                return;
+            }
+            if (cur_r == DIFF_NORMAL_R)
+            {
+                g_difficulty = 1u;
+                draw_start_screen();
+                return;
+            }
+            if (cur_r == DIFF_HARD_R)
+            {
+                g_difficulty = 2u;
+                draw_start_screen();
+                return;
+            }
             /* 背景：点到"开始"按钮 -> 拉起软件中断，跳到 IRQ1 里的关卡程序 */
             if ((cur_r == START_R) && (cur_c >= START_C0) && (cur_c <= START_C1))
             {
                 g_in_level = 1u; /* 关卡程序返回时自己清 0 */
+                g_mines = difficulty_mines(g_difficulty);
                 REG_W(REG_LEVEL) = 1u;
             }
         }
@@ -490,24 +524,55 @@ static void handle_event(unsigned ev)
  * ========================================================================== */
 static void draw_start_screen(void)
 {
-    unsigned i;
+    unsigned i, selected_color;
 
     clear_screen();
 
-    /* 标题区：两排雷图案，纯图形（字模里没有字母；要显示文字就得扩字模，见 README） */
-    for (i = 0u; i < 6u; i = i + 1u)
-    {
-        draw_cell(6u, 15u + i * 2u, G_MINE, C_RED);
-        draw_cell(8u, 15u + i * 2u, G_MINE, C_RED);
-    }
+    /* 标题和难度菜单使用 RTL 字模中的大写字母。 */
+    draw_cell(6u, 18u, G_M, C_RED);
+    draw_cell(6u, 19u, G_I, C_RED);
+    draw_cell(6u, 20u, G_N, C_RED);
+    draw_cell(6u, 21u, G_E, C_RED);
+    draw_cell(6u, 22u, G_S, C_RED);
 
-    /* "开始"按钮：绿色实心条，上下各一条黄线框住它 */
+    selected_color = C_YELLOW;
+    if (g_difficulty != 0u)
+        selected_color = C_GRAY;
+    draw_cell(DIFF_EASY_R, 18u, G_E, selected_color);
+    draw_cell(DIFF_EASY_R, 19u, G_A, selected_color);
+    draw_cell(DIFF_EASY_R, 20u, G_S, selected_color);
+    draw_cell(DIFF_EASY_R, 21u, G_Y, selected_color);
+
+    selected_color = C_YELLOW;
+    if (g_difficulty != 1u)
+        selected_color = C_GRAY;
+    draw_cell(DIFF_NORMAL_R, 16u, G_N, selected_color);
+    draw_cell(DIFF_NORMAL_R, 17u, G_O, selected_color);
+    draw_cell(DIFF_NORMAL_R, 18u, G_R, selected_color);
+    draw_cell(DIFF_NORMAL_R, 19u, G_M, selected_color);
+    draw_cell(DIFF_NORMAL_R, 20u, G_A, selected_color);
+    draw_cell(DIFF_NORMAL_R, 21u, G_L, selected_color);
+
+    selected_color = C_YELLOW;
+    if (g_difficulty != 2u)
+        selected_color = C_GRAY;
+    draw_cell(DIFF_HARD_R, 18u, G_H, selected_color);
+    draw_cell(DIFF_HARD_R, 19u, G_A, selected_color);
+    draw_cell(DIFF_HARD_R, 20u, G_R, selected_color);
+    draw_cell(DIFF_HARD_R, 21u, G_D, selected_color);
+
+    /* "START" 按钮：绿色实心条，上下各一条黄线框住它。 */
     for (i = START_C0; i <= START_C1; i = i + 1u)
     {
         draw_cell(START_R - 1u, i, G_BAR, C_YELLOW);
         draw_cell(START_R, i, G_SOLID, C_GREEN);
         draw_cell(START_R + 1u, i, G_BAR, C_YELLOW);
     }
+    draw_cell(START_R, 17u, G_S, C_BLACK);
+    draw_cell(START_R, 18u, G_T, C_BLACK);
+    draw_cell(START_R, 19u, G_A, C_BLACK);
+    draw_cell(START_R, 20u, G_R, C_BLACK);
+    draw_cell(START_R, 21u, G_T, C_BLACK);
 
     /* 下方提示条 */
     for (i = 12u; i <= 27u; i = i + 1u)
@@ -561,10 +626,10 @@ void level_main(void)
     draw_frame();
     draw_all_covered();
     draw_cell(RET_R, RET_C, G_BAR, C_YELLOW); /* 左上角黄格 = 返回 */
-    set_bg(C_BLUE);
+    set_bg(C_BLACK);
     update_cursor_reg();
-    REG_W(LED_ADDR) = NMINES;
-    REG_W(REG_SEG) = NMINES; /* 数码管显示剩余雷数 */
+    REG_W(LED_ADDR) = g_mines;
+    REG_W(REG_SEG) = g_mines; /* 数码管显示剩余雷数 */
 
     /* ---- 关卡主循环 ---- */
     while (g_exit == 0u)
@@ -595,7 +660,7 @@ void level_main(void)
                 }
                 else
                 {
-                    set_bg(C_BLUE);
+                    set_bg(C_BLACK);
                 }
             }
         }
@@ -615,6 +680,7 @@ int main(void)
     crt_zero_bss(); /* 清 .bss（上电 RAM 本来就是 0，保险起见） */
 
     rnd_state = REG_R(REG_TIME) | 1u; /* 用自由计数器当随机种子 */
+    g_difficulty = 1u;                /* 默认普通：40 颗雷 */
     REG_W(REG_MCTRL) = 1u;            /* 打开鼠标中断（IRQ2，入口 0x200） */
     REG_W(REG_LEVEL) = 0u;            /* 清关卡软中断 */
 

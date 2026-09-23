@@ -24,7 +24,7 @@
  *   0x0000_1140 + 0x00  DISP_CTRL   [0] 光标可见 [6:4] 背景色
  *   0x0000_1140 + 0x04  DISP_CURSOR [5:0] 列 [13:8] 行
  *   0x0000_1140 + 0x08  DISP_MAGIC 0xCAFE0001
- *   0x0000_2000 - 0x0000_27FF   显存：40 列 x 30 行，每格 1 字节，共 1200 字节
+ *   0x0000_2000 - 0x0000_2FFF   显存：40 列 x 30 行，每格 2 字节，共 2400 字节
  *
  * 鼠标事件单位：1/8 格（按键一次 = 8 = 移动一格；PS/2 鼠标用原始计数）。
  * 左键点击 -> 事件的 btn 位 0 置 1；右键（PS/2）-> 位 1。
@@ -69,13 +69,15 @@
 #define REG_R(a) (*(volatile unsigned *)((unsigned)(a)))
 #define REG_W(a) (*(volatile unsigned *)((unsigned)(a)))
 
-/* 显存按字节写（只能 sb，不能 lb —— 这颗核没有 lb/lbu） */
-static inline void fb_write(unsigned idx, unsigned val)
+/* 显存按字节写（只能 sb，不能 lb —— 这颗核没有 lb/lbu）。每个格子占两个字节。 */
+static inline void fb_write_cell(unsigned idx, unsigned glyph, unsigned color)
 {
-    *(volatile unsigned char *)(FB_BASE + idx) = (unsigned char)(val & 0xFFu);
+    unsigned addr = FB_BASE + (idx << 1);
+    *(volatile unsigned char *)addr = (unsigned char)(glyph & 0x3Fu);
+    *(volatile unsigned char *)(addr + 1u) = (unsigned char)(color & 0x07u);
 }
 
-/* ---- 格子编码：1 字节 = [3:0] 字形 [6:4] 颜色 [7] 保留 ---- */
+/* ---- 格子编码：两个字节 = 字形[5:0] + 颜色[2:0] ---- */
 #define G_BLANK 0u  /* 空 */
 #define G_N1 1u     /* 数字 1..8 = 1..8 */
 #define G_COVER 9u  /* 未揭开 */
@@ -86,6 +88,34 @@ static inline void fb_write(unsigned idx, unsigned val)
 #define G_BAR 14u   /* 横线 */
 #define G_SOLID 15u /* 实心 */
 
+/* 大写字母字形编号 16..41，供菜单文字使用。 */
+#define G_A 16u
+#define G_B 17u
+#define G_C 18u
+#define G_D 19u
+#define G_E 20u
+#define G_F 21u
+#define G_G 22u
+#define G_H 23u
+#define G_I 24u
+#define G_J 25u
+#define G_K 26u
+#define G_L 27u
+#define G_M 28u
+#define G_N 29u
+#define G_O 30u
+#define G_P 31u
+#define G_Q 32u
+#define G_R 33u
+#define G_S 34u
+#define G_T 35u
+#define G_U 36u
+#define G_V 37u
+#define G_W 38u
+#define G_X 39u
+#define G_Y 40u
+#define G_Z 41u
+
 #define C_BLACK 0u
 #define C_BLUE 1u
 #define C_GREEN 2u
@@ -94,8 +124,6 @@ static inline void fb_write(unsigned idx, unsigned val)
 #define C_MAGENTA 5u
 #define C_YELLOW 6u
 #define C_GRAY 7u
-
-#define CELL(g, c) ((unsigned)((g) | ((c) << 4)))
 
 /* ---- 软件事件环形队列：中断服务程序（isr.c）生产，主循环（saolei.c）消费 ---- */
 #define EVQ_SIZE 64u

@@ -58,6 +58,11 @@ $OBJDUMP = $Prefix + 'objdump'
 $OBJCOPY = $Prefix + 'objcopy'
 $SIZE    = $Prefix + 'size'
 
+$Python = 'py'
+if (-not (Get-Command $Python -ErrorAction SilentlyContinue)) {
+    $Python = 'python'
+}
+
 Write-Output "工具链前缀: $Prefix"
 
 # ---------------------------------------------------------------- 编译参数
@@ -139,7 +144,7 @@ Write-Output "反汇编清单: $lst"
 $isaOk = $true
 if (-not $SkipIsaCheck) {
     Write-Output ""
-    & py (Join-Path $PSScriptRoot 'check_isa.py') $lst
+    & $Python (Join-Path $PSScriptRoot 'check_isa.py') $lst
     if ($LASTEXITCODE -ne 0) { $isaOk = $false }
 }
 
@@ -149,7 +154,7 @@ $hex = Join-Path $build 'saolei.hex'
 $vh  = Join-Path $root '..\pipelined-cpu\srcs\board\cpu21_saolei_rom.vh'
 
 & $OBJCOPY -O binary $elf $bin
-& py (Join-Path $PSScriptRoot 'elf2hex.py') $bin $hex $RomWords $vh
+& $Python (Join-Path $PSScriptRoot 'elf2hex.py') $bin $hex $RomWords $vh
 
 # ---------------------------------------------------------------- 汇总
 Write-Output ""
