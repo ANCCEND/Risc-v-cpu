@@ -6,17 +6,16 @@
 set_property -dict { PACKAGE_PIN E3    IOSTANDARD LVCMOS33 } [get_ports { clk100 }]
 create_clock -add -name sys_clk_pin -period 10.00 -waveform {0 5} [get_ports { clk100 }]
 
-## CPU 时钟：板上 100 MHz 经 CLK_DIV(=2) 分频到 50 MHz
-## （与 cpu21_board_top.v 的 CLK_DIV 保持一致；改分频比时这里也要改。
-##   乘除法已是多周期单元，不再需要 16 分频；实测 100 MHz 下剩余违例路径是
-##   EX 级分支判决/中断保存 → BPB 更新，50 MHz 则余量充足）
-create_generated_clock -name cpu_clk -source [get_ports { clk100 }] \
-  -divide_by 2 [get_pins { clk_div_reg/Q }]
+## CPU 默认分频到 50 MHz；CLK_DIV=1 时直用上面的 100 MHz 输入时钟。
+## 直通配置下分频寄存器会被优化掉，get_pins -quiet 返回空集合。
+## Vivado 2020.2 的 XDC 不支持 if，因此这里直接把集合交给时钟命令。
+create_generated_clock -quiet -name cpu_clk -source [get_ports { clk100 }] \
+  -divide_by 2 [get_pins -quiet {clk_div_reg/Q}]
 
 ## 这里固定按最坏情况 50 MHz（-divide_by 2）约束。跑中断综合测试程序时 RTL 里的
-## CPU_DIV 会变成 8（12.5 MHz，见 cpu21_board_top.v 的 CLK_DIV_INTRUPT），实际
+## CPU_DIV 会变成 32（3.125 MHz，见 cpu21_board_top.v 的 CLK_DIV_INTRUPT），实际
 ## 时钟比这里的约束更慢，因此仍然满足——约束偏严，不会掩盖时序违例。
-## （真要改分频比时，两处都要改；把这里的 -divide_by 调大反而会放松约束。）
+## （若使用其他分频比，须核对这里的约束；把 -divide_by 调大可能掩盖违例。）
 
 ## 复位按键（CPU_RESETN，低有效）与"继续运行"按键（BTNC）
 set_property -dict { PACKAGE_PIN C12   IOSTANDARD LVCMOS33 } [get_ports { rst_n }]
@@ -53,6 +52,10 @@ set_property -dict { PACKAGE_PIN R12   IOSTANDARD LVCMOS33 } [get_ports { led_we
 ## 但默认只用一个引脚，避免与 led_we 争用。
 
 ## ======================= 扫雷扩展外设 =======================
+
+## J8 单声道音频：AUD_PWM 开漏输出，AUD_SD 高电平使能功放
+set_property -dict { PACKAGE_PIN A11 IOSTANDARD LVCMOS33 } [get_ports { aud_pwm }]
+set_property -dict { PACKAGE_PIN D12 IOSTANDARD LVCMOS33 } [get_ports { aud_sd }]
 
 ## 5 向按键：BTNC 已作 go（同时也当鼠标左键），另外 4 个当光标方向
 set_property -dict { PACKAGE_PIN M18   IOSTANDARD LVCMOS33 } [get_ports { btnu }]

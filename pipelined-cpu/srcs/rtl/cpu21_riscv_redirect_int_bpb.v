@@ -79,6 +79,12 @@ module cpu21_riscv_redirect_int_bpb #(
         input  wire [31:0] fb_rdata_i,        // 显存读回（组合）
         output wire [31:0] disp_ctrl_o,       // 显示控制器寄存器（给 VGA）
         output wire [31:0] disp_cursor_o,
+        output wire [31:0] audio_ctrl_o,
+        output wire [ 7:0] audio_bg_note_o,
+        output wire        audio_fx_trigger_o,
+        output wire [ 7:0] audio_fx_note_o,
+        output wire [ 7:0] audio_fx_duration_ms_o,
+        input  wire        audio_fx_busy_i,
         input  wire        mouse_ev_valid_i,  // 鼠标事件源（板级顶层：按键去抖 / PS/2）
         input  wire [ 7:0] mouse_dx_i,        // 单位 1/8 格，有符号
         input  wire [ 7:0] mouse_dy_i,
@@ -511,6 +517,12 @@ module cpu21_riscv_redirect_int_bpb #(
                    // 显示控制器
                    .disp_ctrl_o  (disp_ctrl_o),
                    .disp_cursor_o(disp_cursor_o),
+                   .audio_ctrl_o(audio_ctrl_o),
+                   .audio_bg_note_o(audio_bg_note_o),
+                   .audio_fx_trigger_o(audio_fx_trigger_o),
+                   .audio_fx_note_o(audio_fx_note_o),
+                   .audio_fx_duration_ms_o(audio_fx_duration_ms_o),
+                   .audio_fx_busy_i(audio_fx_busy_i),
                    // 鼠标事件源与中断
                    .mouse_ev_valid_i(mouse_ev_valid_i),
                    .mouse_dx_i      (mouse_dx_i),

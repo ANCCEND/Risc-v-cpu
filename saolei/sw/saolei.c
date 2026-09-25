@@ -59,6 +59,28 @@ static unsigned rnd_state;
 static unsigned cur_r, cur_c;  /* 光标所在的网格格 */
 static int acc_x, acc_y;       /* 指针累积量（1/8 格，有符号） */
 static unsigned bfs_q[NCELLS_MAX]; /* 揭开用的队列（按最大棋盘分配） */
+static unsigned audio_last_frame, audio_step;
+
+/* 八音循环：C4 E4 G4 C5 | A4 G4 E4 D4。每音 12 帧，约 0.2 秒。 */
+static void audio_init(void)
+{
+    audio_last_frame = REG_R(REG_FRAME);
+    audio_step = 0u;
+    audio_set_bgm_note(AUDIO_C4);
+    audio_enable(1u);
+}
+
+static void audio_tick(void)
+{
+    unsigned frame = REG_R(REG_FRAME);
+    if ((frame - audio_last_frame) >= 12u)
+    {
+        audio_last_frame = frame;
+        audio_step = (audio_step + 1u) & 7u;
+        /* 低位音符先播；立即数避免在 ROM 中产生 .rodata 表。 */
+        audio_set_bgm_note((0x23568531u >> (audio_step << 2)) & 15u);
+    }
+}
 
 /* ============================ 小工具 ============================ */
 
@@ -472,6 +494,13 @@ static void handle_event(unsigned ev)
 
     if ((btn & 1u) != 0u)
     { /* 左键 */
+        if ((g_in_level == 0u) &&
+            ((cur_r == DIFF_EASY_R) || (cur_r == DIFF_NORMAL_R) ||
+             (cur_r == DIFF_HARD_R) ||
+             ((cur_r == START_R) && (cur_c >= START_C0) && (cur_c <= START_C1))))
+            audio_play_fx(AUDIO_E5, 90u);
+        else
+            audio_play_fx(AUDIO_C6, 35u);
         if (g_in_level == 0u)
         {
             if (cur_r == DIFF_EASY_R)
@@ -515,8 +544,11 @@ static void handle_event(unsigned ev)
     }
     if ((btn & 2u) != 0u)
     { /* 右键（PS/2 鼠标有；按键没有） */
+        audio_play_fx(AUDIO_C6, 35u);
         if (g_in_level != 0u)
+        {
             toggle_flag();
+        }
         return;
     }
 
@@ -675,6 +707,7 @@ void level_main(void)
     /* ---- 关卡主循环 ---- */
     while (g_exit == 0u)
     {
+        audio_tick();
         if (g_evq_head != g_evq_tail)
         {
             unsigned ev = g_evq[g_evq_head];
@@ -685,6 +718,7 @@ void level_main(void)
             }
             else if ((ev >> 16) & 1u)
             {
+                audio_play_fx(AUDIO_C6, 35u);
                 g_exit = 1u; /* 分出胜负后任意点击 = 返回 */
             }
         }
@@ -724,6 +758,7 @@ int main(void)
     set_difficulty(1u);               /* 默认中级：16x16，40 颗雷 */
     REG_W(REG_MCTRL) = 1u;            /* 打开鼠标中断（IRQ2，入口 0x200） */
     REG_W(REG_LEVEL) = 0u;            /* 清关卡软中断 */
+    audio_init();
 
     g_in_level = 0u;
     draw_start_screen();
@@ -732,6 +767,7 @@ int main(void)
      * 关卡返回时又回到这个循环里继续。 */
     for (;;)
     {
+        audio_tick();
         if (g_evq_head != g_evq_tail)
         {
             unsigned ev = g_evq[g_evq_head];

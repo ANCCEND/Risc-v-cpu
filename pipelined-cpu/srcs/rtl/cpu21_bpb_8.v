@@ -36,7 +36,7 @@ module cpu21_bpb_8 (
   integer        p;
   integer        u;
   integer        k;
-  integer        selected_index;
+  wire    [ 2:0] selected_index = update_found ? update_index : replace_index;
 
   // 预测命中查找：按 tag 全相联匹配，命中则给出目标地址与方向预测。
   always @* begin
@@ -89,26 +89,28 @@ module cpu21_bpb_8 (
         age[k]    <= 3'b0;
       end
     end else if (update_enable && update_controlflow) begin
-      selected_index = update_found ? update_index : replace_index;
-
-      valid[selected_index]  <= 1'b1;
-      tag[selected_index]    <= update_pc[11:2];
-      target[selected_index] <= update_target;
-      age[selected_index]    <= 3'b0;
-
-      if (!update_found) begin
-        // 新表项采用较弱的初始状态，避免立刻产生错误预测。
-        count[selected_index] <= update_taken ? 2'b10 : 2'b01;
-      end else if (update_taken) begin
-        // 实际跳转：计数器加一（饱和到 11）。
-        if (count[selected_index] != 2'b11) count[selected_index] <= count[selected_index] + 2'b01;
-      end else begin
-        // 实际不跳转：计数器减一（饱和到 00）。
-        if (count[selected_index] != 2'b00) count[selected_index] <= count[selected_index] - 2'b01;
-      end
-
+      // 显式写出各表项的写使能，便于综合器优化数据路径与布线。
+      // 选中表项的目标地址仍在本拍写入，预测器行为和更新时间均不变。
       for (k = 0; k < 8; k = k + 1) begin
-        if (valid[k] && (k != selected_index) && (age[k] != 3'b111)) age[k] <= age[k] + 3'b001;
+        if (k == selected_index) begin
+          valid[k]  <= 1'b1;
+          tag[k]    <= update_pc[11:2];
+          target[k] <= update_target;
+          age[k]    <= 3'b0;
+
+          if (!update_found) begin
+            // 新表项采用较弱的初始状态，避免立刻产生错误预测。
+            count[k] <= update_taken ? 2'b10 : 2'b01;
+          end else if (update_taken) begin
+            // 实际跳转：计数器加一（饱和到 11）。
+            if (count[k] != 2'b11) count[k] <= count[k] + 2'b01;
+          end else begin
+            // 实际不跳转：计数器减一（饱和到 00）。
+            if (count[k] != 2'b00) count[k] <= count[k] - 2'b01;
+          end
+        end else if (valid[k] && (age[k] != 3'b111)) begin
+          age[k] <= age[k] + 3'b001;
+        end
       end
     end
   end

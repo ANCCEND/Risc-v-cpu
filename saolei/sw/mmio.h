@@ -24,6 +24,10 @@
  *   0x0000_1140 + 0x00  DISP_CTRL   [0] 光标可见 [6:4] 背景色
  *   0x0000_1140 + 0x04  DISP_CURSOR [5:0] 列 [13:8] 行
  *   0x0000_1140 + 0x08  DISP_MAGIC 0xCAFE0001
+ *   0x0000_1180 + 0x00  AUDIO_CTRL [0] 输出使能
+ *   0x0000_1180 + 0x04  AUDIO_BGM  [7:0] 背景音符 ID，0 为静音
+ *   0x0000_1180 + 0x08  AUDIO_FX   写入 [15:8] 时长(ms)、[7:0] 音符 ID
+ *   0x0000_1180 + 0x0C  AUDIO_STATUS [0] 音效正在播放
  *   0x0000_2000 - 0x0000_2FFF   显存：40 列 x 30 行，每格 2 字节，共 2400 字节
  *
  * 鼠标事件单位：1/8 格（按键一次 = 8 = 移动一格；PS/2 鼠标用原始计数）。
@@ -65,9 +69,43 @@
 #define REG_CURSOR 0x00001144u
 #define REG_DMAGIC 0x00001148u
 
+/* ---- 音频：音符编号与 cpu21_audio.v 一致 ---- */
+#define REG_AUDIO_CTRL 0x00001180u
+#define REG_AUDIO_BGM 0x00001184u
+#define REG_AUDIO_FX 0x00001188u
+#define REG_AUDIO_STATUS 0x0000118Cu
+#define AUDIO_REST 0u
+#define AUDIO_C4 1u
+#define AUDIO_D4 2u
+#define AUDIO_E4 3u
+#define AUDIO_F4 4u
+#define AUDIO_G4 5u
+#define AUDIO_A4 6u
+#define AUDIO_B4 7u
+#define AUDIO_C5 8u
+#define AUDIO_D5 9u
+#define AUDIO_E5 10u
+#define AUDIO_G5 11u
+#define AUDIO_C6 12u
+
 /* ---- 访问宏 ---- */
 #define REG_R(a) (*(volatile unsigned *)((unsigned)(a)))
 #define REG_W(a) (*(volatile unsigned *)((unsigned)(a)))
+
+static inline void audio_enable(unsigned enable)
+{
+    REG_W(REG_AUDIO_CTRL) = enable & 1u;
+}
+
+static inline void audio_set_bgm_note(unsigned note)
+{
+    REG_W(REG_AUDIO_BGM) = note & 255u;
+}
+
+static inline void audio_play_fx(unsigned note, unsigned duration_ms)
+{
+    REG_W(REG_AUDIO_FX) = ((duration_ms & 255u) << 8) | (note & 255u);
+}
 
 /* 显存按字节写（只能 sb，不能 lb —— 这颗核没有 lb/lbu）。每个格子占两个字节。 */
 static inline void fb_write_cell(unsigned idx, unsigned glyph, unsigned color)

@@ -4,6 +4,7 @@
 //
 //   发 → 键（E0 74）应产生 dx=+8；发 ↑（E0 75）应产生 dy=-8；
 //   发 Enter（5A）应产生 btn=1（开格）；发 左Shift（12）应产生 btn=2（插旗）；
+//   发 W（1D）应产生 dy=-8（W/A/S/D 别名）；
 //   松开码（F0 xx）不应产生事件；校验位错的帧应被整帧丢掉。
 //
 //   PS/2 键盘发扫描码（集 2）：0xF0 前缀 = 下一个码是"松开"，0xE0 前缀 = 扩展键，
@@ -152,8 +153,13 @@ module tb_ps2_kbd;
         send_byte(8'h12);
         #(100_000);
 
+        $display("[kbd] W 键（1D）期望 dy=-8（W/A/S/D 是方向键别名）");
+        exp_dx = 0; exp_dy = -8; exp_btn = 0;
+        send_byte(8'h1D);
+        #(100_000);
+
         $display("[kbd] rx_count=%0d events=%0d", rx_count, n_ev);
-        if ((ok == 0) || (n_ev != 4))
+        if ((ok == 0) || (n_ev != 5))
             $display("[kbd] === FAIL ===");
         else
             $display("[kbd] === ALL PASS ===");

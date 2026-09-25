@@ -22,6 +22,19 @@ saolei/
 `cpu21_ps2_mouse.v` / `cpu21_ps2_kbd.v`（可选真鼠标/真键盘）、
 `srcs/board/cpu21_board_top.v`（上板顶层）。
 
+## 音频接口（Nexys4 DDR J8）
+
+`cpu21_audio.v` 用两个方波声部合成音频并产生 PWM：背景声部持续播放，音效声部按时长播放，二者同时混音。顶层将 `AUD_PWM` 按板卡要求接成开漏输出，并用 `AUD_SD` 控制音频电路。J8 接耳机或有源音箱。
+
+| 地址 | 寄存器 | 用法 |
+| --- | --- | --- |
+| `0x1180` | `AUDIO_CTRL` | bit0 写 1 启用音频，写 0 关闭 |
+| `0x1184` | `AUDIO_BGM` | 写音符 ID，0 为休止符，1..12 为 C4、D4、E4、F4、G4、A4、B4、C5、D5、E5、G5、C6 |
+| `0x1188` | `AUDIO_FX` | 全字写入 `(时长毫秒 << 8) | 音符ID`，每次写都会重新触发音效，最长 255 ms |
+| `0x118C` | `AUDIO_STATUS` | 只读，bit0 表示音效正在播放 |
+
+游戏在 `main()` 初始化音频，在两个事件循环中用 `audio_tick()` 按 VGA 帧推进八音示例旋律。难度和开始按钮触发选中音，其余鼠标点击触发点击音。要更换旋律，改 `saolei.c` 里 `audio_tick()` 的音符序列；要改音高，改 `cpu21_audio.v` 的 `half_period()`。C 文件改动后必须重新运行 `tools/build.ps1` 生成 `cpu21_saolei_rom.vh`，然后重新综合、生成比特流。
+
 ---
 
 ## 1. 程序结构：背景"伪操作系统" + 关卡 + 鼠标，正好占三个中断
@@ -89,13 +102,12 @@ sequenceDiagram
 
 ## 3. 构建（已实测通过）
 
-工具链：xPack `riscv-none-elf-gcc`（本机装在
-`C:\Users\29653\tools\riscv\xpack-riscv-none-elf-gcc-15.2.0-1\bin`，已加入用户 PATH）。
+工具链：xPack `riscv-none-elf-gcc` 15.2.0。可将工具链的 `bin` 加入 PATH，或向脚本传入 `-Prefix`。
 
 ```powershell
 cd <仓库>\saolei
 powershell -ExecutionPolicy Bypass -File tools\build.ps1
-# 若没配 PATH：-Prefix 'C:\Users\29653\tools\riscv\xpack-riscv-none-elf-gcc-15.2.0-1\bin\riscv-none-elf-'
+# 若没配 PATH：-Prefix 'C:\path\to\xpack-riscv-none-elf-gcc-15.2.0-1\bin\riscv-none-elf-'
 ```
 
 | 步骤         | 说明                                                                                         |
@@ -106,7 +118,7 @@ powershell -ExecutionPolicy Bypass -File tools\build.ps1
 | **ISA 检查** | `tools/check_isa.py` 逐条比对指令白名单，出现 `auipc`/`lb`/`lbu`/`div`… 直接报错并给修复提示 |
 | 转格式       | `build/saolei.hex`（`$readmemh`）+ `pipelined-cpu/srcs/board/cpu21_saolei_rom.vh`            |
 
-当前实测结果：`text=3368 B, data=0, bss=1436 B`，**842 条指令全部通过 ISA 检查**，
+当前实测结果：`text=4840 B, data=0, bss=2516 B`，**1210 条指令全部通过 ISA 检查**，
 入口地址 `_start=0x0`、`isr1_entry=0x100`、`isr2_entry=0x200`、`isr3_entry=0x300`。
 
 编译参数里有三处是这颗核/工具链的坑，已经写在脚本注释里：
@@ -178,7 +190,7 @@ USB 鼠标在这个核上不现实（协议栈放不下）。
 
 | 部分                                                                                 | 状态                                                                             |
 | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
-| C 工具链链路                                                                         | 已实测通过：`text=4608 B, data=0, bss=2508 B`，**1152 条指令全部通过 ISA 检查** |
+| C 工具链链路                                                                         | 已实测通过：`text=4840 B, data=0, bss=2516 B`，**1210 条指令全部通过 ISA 检查** |
 | 游戏逻辑（布雷、`count_adj`、三档难度、`draw_tile`）                                | PC 侧独立测试通过（3 难度 × 40 局重算比对 + 端到端显示测试）                     |
 | 仿真显示（`tb_saolei` / `tb_saolei_play` + `tools/fb2png.py`）                      | 通过：整屏 dump 能还原成 PNG，hard 盘面（30×16）整屏都能画出来                |
 | `cpu21_mmio.v` / `cpu21_vga.v` / `cpu21_seg7.v` / `cpu21_pointer.v` / 板级顶层 / XDC | `xvlog` 编译通过；已综合、已上板                                                |

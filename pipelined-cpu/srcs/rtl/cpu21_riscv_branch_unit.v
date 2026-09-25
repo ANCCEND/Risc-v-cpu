@@ -33,20 +33,19 @@ module cpu21_riscv_branch_unit (
     output wire        redirect_valid_o,
     output wire [31:0] redirect_pc_o
 );
-  // 比较结果预先算好，避免表达式过长被自动换行拆散。
+  // 相反条件共用同一比较结果，避免综合出重复的 32 位比较器。
+  wire eq = (src1_i == src2_i);
   wire lt_signed = $signed(src1_i) < $signed(src2_i);
-  wire ge_signed = $signed(src1_i) >= $signed(src2_i);
   wire lt_unsigned = src1_i < src2_i;
-  wire ge_unsigned = src1_i >= src2_i;
 
   // 条件分支裁决：beq 相等、bne 不等、blt/bge 有符号比较、bltu/bgeu 无符号比较。
   assign branch_taken_o = branch_i &&
-                            ((beq_i  && (src1_i == src2_i)) ||
-                             (bne_i  && (src1_i != src2_i)) ||
+                            ((beq_i  && eq) ||
+                             (bne_i  && !eq) ||
                              (blt_i  && lt_signed) ||
-                             (bge_i  && ge_signed) ||
+                             (bge_i  && !lt_signed) ||
                              (bltu_i && lt_unsigned) ||
-                             (bgeu_i && ge_unsigned));
+                             (bgeu_i && !lt_unsigned));
 
   // 跳转目标：jalr 为 (rs1+imm) 且最低位清零；jal 为 PC+imm。
   assign target_o = jalr_i ? ((src1_i + imm_i) & 32'hffff_fffe) : (pc_i + imm_i);

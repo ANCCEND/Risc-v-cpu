@@ -39,7 +39,7 @@ module cpu21_board_top #(
     parameter         [31:0] USTATUS_INIT       = 32'h0000_0001,
     // 板载 100 MHz 的分频比（1 = 直用 100 MHz，2 = 50 MHz，…）。
     // 乘除法改成多周期单元后，原来 ~94 ns 的组合乘法/除法已经不在关键路径上，
-    // 实测（xc7a100tcsg324-1）：
+    // 优化前的实现记录（xc7a100tcsg324-1；本次修改后需重新布线核对）：
     //   CLK_DIV=1（100 MHz）：WNS = -1.1 ns，违例路径是 EX 级的
     //      分支判决/中断保存 → BPB 更新，与乘除法无关（逻辑只占 ~3 ns，
     //      7~8 ns 都是布线）；
@@ -92,6 +92,9 @@ module cpu21_board_top #(
     output wire [ 3:0] vga_b,
     output wire        vga_hs,
     output wire        vga_vs,
+    // Nexys4 DDR J8 单声道音频口
+    output wire        aud_pwm,
+    output wire        aud_sd,
     // PS/2（只有 USE_PS2_MOUSE=1 时才用）
     input  wire        ps2_clk,
     input  wire        ps2_data
@@ -100,7 +103,7 @@ module cpu21_board_top #(
   localparam RAM_AW = $clog2(RAM_WORDS);
 
   // CPU 时钟实际用的分频比：中断综合测试程序用更慢的 CLK_DIV_INTRUPT，
-  // 其余程序用 CLK_DIV。两者必须都是偶数（保证 50% 占空比）。
+  // 其余程序用 CLK_DIV。1 表示直用板载时钟；大于 1 时必须是偶数。
 `ifdef RISC_V_INTRUPT_CCAB_ROM
 
   localparam integer CPU_DIV = CLK_DIV_INTRUPT;
@@ -127,22 +130,25 @@ module cpu21_board_top #(
   //
   // 乘除法已经是 cpu21_riscv_muldiv 里的多周期单元，关键路径上不再有组合的
   // 32x32 乘法/除法；剩下的违例路径是 EX 级“分支判决/中断保存 → BPB 更新”，
-  // 与乘除法无关，实测 100 MHz 下 WNS = -1.1 ns，50 MHz 下余量约 +8 ns。
-  // 分频后的时钟由 Vivado 自动插 BUFG；XDC 里用 create_generated_clock 声明。
-  // XDC 按最坏情况固定成 -divide_by 2（50 MHz），所以这里把实际时钟变慢属于
-  // “约束偏严”，不会掩盖时序违例。
+  // 与乘除法无关，旧记录在 100 MHz 下 WNS = -1.1 ns。本次修改后需重新实现。
+  // 分频后的时钟由 Vivado 自动插 BUFG；XDC 用 create_generated_clock 声明。
+  // 分频配置按 50 MHz 约束；直通配置由 10 ns 的板载时钟约束覆盖。
   //
   // 中断综合测试程序会用更慢的 CPU_DIV（见 CLK_DIV_INTRUPT）：程序里的延时常量
   // 按 50 MHz 调好，50 MHz 下每个数值只停留约 10 ms，读数根本看不清；
   // 停留时间与分频比成正比，具体见 CLK_DIV_INTRUPT 的说明。
-  // 注意：VGA 的 25 MHz 像素节拍也是从这个 CPU 时钟分频出来的，CPU 降频时
-  // VGA 行场时序会跟着变慢（超出 VGA 规范）。中断测试程序不用 VGA，无影响。
+  // 注意：VGA 的像素节拍也从 CPU 时钟产生；CPU_DIV=1/2 时均保持 25 MHz。
+  // 中断测试程序使用更大的分频比，不用 VGA。
   // ---------------------------------------------------------------------------
   reg  [15:0] clk_cnt;
   reg         clk_div;
 
   always @(posedge clk100 or posedge arst) begin
     if (arst) begin
+      clk_cnt <= 16'd0;
+      clk_div <= 1'b0;
+    end else if (CPU_DIV == 1) begin
+      // 直通配置不使用 clk_div；避免 1/2-1 的非法计数终值。
       clk_cnt <= 16'd0;
       clk_div <= 1'b0;
     end else if (clk_cnt == (CPU_DIV / 2 - 1)) begin
@@ -153,7 +159,8 @@ module cpu21_board_top #(
     end
   end
 
-  wire       clk_cpu = clk_div;
+  // 参数是综合期常量，CPU_DIV=1 时直接使用 clk100，不会留下时钟多路器。
+  wire       clk_cpu = (CPU_DIV == 1) ? clk100 : clk_div;
 
   // ---------------------------------------------------------------------------
   // 复位同步器：按键异步置位、释放与 CPU 时钟同步
@@ -179,6 +186,9 @@ module cpu21_board_top #(
   wire        led_valid;
   // 扫雷扩展外设的连线（先声明，例化在下面）
   wire [31:0] disp_ctrl, disp_cursor;  // 显示控制器（CPU 内部 MMIO 驱动）
+  wire [31:0] audio_ctrl;
+  wire [7:0] audio_bg_note, audio_fx_note, audio_fx_duration_ms;
+  wire audio_fx_trigger, audio_fx_busy, audio_pwm_low;
   wire [31:0] seg_data;  // 保留的独立数码管 MMIO 数据
   wire        seg_valid;
   wire        fb_we;  // 显存写端口
@@ -304,6 +314,12 @@ module cpu21_board_top #(
       .fb_rdata_i         (fb_rdata),
       .disp_ctrl_o        (disp_ctrl),
       .disp_cursor_o      (disp_cursor),
+      .audio_ctrl_o       (audio_ctrl),
+      .audio_bg_note_o    (audio_bg_note),
+      .audio_fx_trigger_o (audio_fx_trigger),
+      .audio_fx_note_o    (audio_fx_note),
+      .audio_fx_duration_ms_o(audio_fx_duration_ms),
+      .audio_fx_busy_i    (audio_fx_busy),
       .mouse_ev_valid_i   (ev_valid),
       .mouse_dx_i         (ev_dx),
       .mouse_dy_i         (ev_dy),
@@ -315,6 +331,21 @@ module cpu21_board_top #(
       // 中断服务级别，供板上的中断指示 LED 使用（见下面 LED 那一段）
       .irq_current_level_o(irq_level)
   );
+
+  cpu21_audio #(.CLK_HZ(100000000 / CPU_DIV)) u_audio (
+      .clk(clk_cpu),
+      .reset(reset),
+      .ctrl_i(audio_ctrl),
+      .bg_note_i(audio_bg_note),
+      .fx_trigger_i(audio_fx_trigger),
+      .fx_note_i(audio_fx_note),
+      .fx_duration_ms_i(audio_fx_duration_ms),
+      .fx_busy_o(audio_fx_busy),
+      .pwm_low_o(audio_pwm_low)
+  );
+  // 板上 AUD_PWM 有上拉/滤波网络，只允许拉低或释放引脚。
+  assign aud_pwm = audio_pwm_low ? 1'b0 : 1'bz;
+  assign aud_sd = audio_ctrl[0];
 
   // ---------------------------------------------------------------------------
   // 板载 LED：三路中断指示；十六进制数据改由七段数码管显示。
@@ -421,13 +452,15 @@ module cpu21_board_top #(
 
   wire [31:0] fb_rdata = fb[fb_raddr];
 
-  // ---- VGA 像素节拍：clk_cpu 二分频 => 25 MHz ----
-  reg px_q;
+  // ---- VGA 像素节拍：50 MHz CPU 每 2 拍、100 MHz CPU 每 4 拍 => 25 MHz ----
+  localparam integer PIXEL_DIV = (CPU_DIV == 1) ? 4 : 2;
+  reg [1:0] px_div_q;
   always @(posedge clk_cpu or posedge arst) begin
-    if (arst) px_q <= 1'b0;
-    else px_q <= ~px_q;
+    if (arst) px_div_q <= 2'd0;
+    else if (px_div_q == PIXEL_DIV - 1) px_div_q <= 2'd0;
+    else px_div_q <= px_div_q + 2'd1;
   end
-  wire px_tick = ~px_q;
+  wire px_tick = (px_div_q == 2'd0);
 
   cpu21_vga u_vga (
       .clk         (clk_cpu),

@@ -110,6 +110,7 @@ module tb_cpu21_riscv_redirect_int_bpb #(
       .data_we_o                   (data_we_o),
       .led_data_o                  (led_data_o),
       .led_valid_o                 (led_valid_o),
+      .audio_fx_busy_i             (1'b0),
       .if_pc_o                     (if_pc_o),
       .id_pc_o                     (id_pc_o),
       .ex_pc_o                     (ex_pc_o),
@@ -276,4 +277,3 @@ module tb_cpu21_riscv_redirect_int_bpb #(
     $finish;
   end
 endmodule
-

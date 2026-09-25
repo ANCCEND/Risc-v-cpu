@@ -15,6 +15,7 @@
 """
 
 import sys
+from pathlib import Path
 
 NOP = 0x00000013
 
@@ -60,14 +61,14 @@ def main():
               % (len(words), words_total))
         return 1
 
-    with open(dst, "w", encoding="ascii") as f:
+    with open(dst, "w", encoding="ascii", newline="\n") as f:
         for w in words:
             f.write("%08X\n" % w)
 
     if vh_path:
-        with open(vh_path, "w", encoding="utf-8") as f:
+        with open(vh_path, "w", encoding="utf-8", newline="\n") as f:
             f.write("    // 由 tools/elf2hex.py 生成，请勿手工编辑\n")
-            f.write("    // 源文件：%s（%d 个字，其余填 NOP）\n" % (src, len(words)))
+            f.write("    // 源文件：%s（%d 个字，其余填 NOP）\n" % (Path(src).name, len(words)))
             for addr in range(words_total):
                 w = words[addr] if addr < len(words) else NOP
                 f.write("    rom[%d] = 32'h%08X;\n" % (addr, w))
