@@ -187,7 +187,7 @@ module tb_saolei_play;
             if (df != 0) begin
                 $fwrite(df, "TIME %0t\n", $time);
                 $fwrite(df, "CURSOR %0d %0d\n",
-                        dut.u_vga.cursor_i[12:8], dut.u_vga.cursor_i[4:0]);
+                        dut.u_vga.cursor_i[12:8], dut.u_vga.cursor_i[5:0]);
                 $fwrite(df, "CTRL 0x%02X\n", dut.u_vga.ctrl_i[7:0]);
                 $fwrite(df, "FB 2400\n");
                 for (w2 = 0; w2 < 600; w2 = w2 + 1)

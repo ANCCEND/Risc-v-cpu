@@ -4,7 +4,7 @@
 #
 # 与 create_project.tcl 的区别（那个是"通用/可切换程序"的脚本）：
 #   * 只装配扫雷需要的东西：rtl/*.v + board/cpu21_board_top.v + 扫雷 ROM 头文件
-#   * sources_1 与 sim_1 都固定定义宏 **SAOLEI_ROM**（不用再改任何开关）
+#   * 默认同时启用 SAOLEI_ROM 和 SAOLEI_PIXEL，图块直接从片内 ROM 读取
 #   * 工程名是独立的 pipelined-cpu-saolei，跟通用工程 pipelined-cpu 互不影响，
 #     两个工程可以并存；本脚本只清理自己的生成物。
 #   * sim_1 顶层直接就是 tb_saolei（GUI 里 Run Simulation 就能出画面 dump）
@@ -17,7 +17,7 @@
 # 前置条件：扫雷的 ROM 镜像必须先由 C 程序生成
 #     cd saolei
 #     powershell -ExecutionPolicy Bypass -File tools\build.ps1 `
-#         -Prefix 'C:\Users\29653\tools\riscv\xpack-riscv-none-elf-gcc-15.2.0-1\bin\riscv-none-elf-'
+#         -Prefix 'C:\tools\riscv\xpack-riscv-none-elf-gcc-15.2.0-1\bin\riscv-none-elf-'
 #   → 产出 saolei/build/saolei.hex 与 pipelined-cpu/srcs/board/cpu21_saolei_rom.vh
 #   （改了 saolei/sw/*.c 之后要重跑这条命令，再综合/再跑仿真）
 #
@@ -33,6 +33,10 @@
 set origin_dir [file dirname [file normalize [info script]]]
 set proj_name  "pipelined-cpu-saolei"
 set part_name  "xc7a100tcsg324-1"
+set use_pixel_vga 1
+set video_mem [list "$origin_dir/srcs/pixel/pixel_map.mem" \
+                    "$origin_dir/srcs/pixel/pixel_atlas.mem" \
+                    "$origin_dir/srcs/pixel/pixel_palette.mem"]
 
 # ---------------------------------------------------------------- 自检
 set saolei_rom "$origin_dir/srcs/board/cpu21_saolei_rom.vh"
@@ -40,6 +44,10 @@ set required [list \
   "$origin_dir/srcs/board/cpu21_board_top.v" \
   "$origin_dir/srcs/constrs/cpu21_board_top.xdc" \
   "$origin_dir/srcs/tb/tb_saolei.v"]
+if {$use_pixel_vga} {
+  lappend required {*}$video_mem "$origin_dir/srcs/rtl/cpu21_pixel_state.v" \
+    "$origin_dir/srcs/rtl/cpu21_saolei_video.v" "$origin_dir/srcs/tb/tb_saolei_video.v"
+}
 if {[llength [glob -nocomplain "$origin_dir/srcs/rtl/*.v"]] == 0} {
   lappend required "$origin_dir/srcs/rtl/*.v"
 }
@@ -125,8 +133,17 @@ set_property file_type {Verilog Header} [get_files $saolei_rom]
 
 # 关键：两个 fileset 都定义 SAOLEI_ROM，cpu21_board_top.v 的 `ifdef 链才会选中扫雷 ROM。
 # （sources_1 管综合/上板，sim_1 管 GUI 仿真；sim_1 不定义的话会跑成走马灯。）
-set_property verilog_define {SAOLEI_ROM} [get_filesets sources_1]
-set_property verilog_define {SAOLEI_ROM} [get_filesets sim_1]
+set defines {SAOLEI_ROM}
+if {$use_pixel_vga} {
+  lappend defines SAOLEI_PIXEL
+  add_files -norecurse -fileset sources_1 $video_mem
+  foreach mem $video_mem {
+    set_property file_type {Memory Initialization Files} [get_files $mem]
+  }
+  add_files -norecurse -fileset sim_1 "$origin_dir/srcs/tb/tb_saolei_video.v"
+}
+set_property verilog_define $defines [get_filesets sources_1]
+set_property verilog_define $defines [get_filesets sim_1]
 
 # 约束（引脚 + 时钟分频）
 add_files -norecurse -fileset constrs_1 [glob "$origin_dir/srcs/constrs/*.xdc"]
@@ -159,9 +176,10 @@ if {$run_synth} {
 # ---------------------------------------------------------------- 结果汇总
 puts ""
 puts "工程已创建：$origin_dir/$proj_name.xpr"
-puts "  sources_1 顶层 = cpu21_board_top，程序 = 扫雷（已定义 SAOLEI_ROM）"
+puts "  sources_1 顶层 = cpu21_board_top，程序 = 扫雷（宏 $defines）"
 puts "  sources_1 ROM  = [file tail $saolei_rom]"
-puts "  sim_1     顶层 = tb_saolei（跑仿真会打印显存 dump，用 fb2png.py 还原成 PNG）"
+puts "  sim_1     顶层 = tb_saolei（游戏回归，fb2png.py 只还原原始逻辑显存）"
+if {$use_pixel_vga} {puts "  查看 VGA 美化画面时，将仿真顶层切换为 tb_saolei_video，运行 run all"}
 puts "  约束          = [file tail [lindex [glob "$origin_dir/srcs/constrs/*.xdc"] 0]]"
 puts "  下一步：Run Synthesis → Run Implementation → Generate Bitstream"
 puts "         （本工程已固定扫雷，不用再改 create_project.tcl 里的三个开关）"

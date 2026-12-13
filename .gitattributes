@@ -1,0 +1,20 @@
+*.bit binary
+*.rgb binary
+*.mp4 binary
+*.wav binary
+*.docx binary
+*.png binary
+*.ltx -text
+*.log -text
+*.rpt -text
+*.mem -text
+*.v text eol=lf
+*.tcl text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+*.cmd text eol=crlf
+*.csv text eol=lf
+*.srt text eol=lf
+*.ltx whitespace=cr-at-eol,-trailing-space
+*.log whitespace=cr-at-eol,-trailing-space
+*.rpt whitespace=cr-at-eol,-trailing-space

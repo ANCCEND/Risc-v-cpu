@@ -175,10 +175,13 @@ def assemble(lines):
                 raise SystemExit("I 型立即数超出 12 位有符号范围: " + line)
             w = enc_i(im, reg(a[1]), ITYPE[mn], reg(a[0]))
         elif mn in SHIFT:
-            w = enc_i(num(a[2]) & 0x1F, reg(a[1]), SHIFT[mn], reg(a[0]))
+            shamt = num(a[2]) & 0x1F
+            if mn == "srai":
+                shamt |= 0x400  # funct7=0100000
+            w = enc_i(shamt, reg(a[1]), SHIFT[mn], reg(a[0]))
         elif mn == "lui":
             w = enc_u(num(a[1]), reg(a[0]))
-        elif mn in ("lw", "sw", "sb"):
+        elif mn in ("lw", "sw", "sb", "lb"):
             m = re.fullmatch(r"(-?\w+)\((\w+)\)", a[1])
             if not m:
                 raise SystemExit("内存操作数格式应为 imm(rs1): " + line)
@@ -187,6 +190,8 @@ def assemble(lines):
                 raise SystemExit("访存偏移超出 12 位有符号范围: " + line)
             if mn == "lw":
                 w = enc_i(im, reg(m.group(2)), 2, reg(a[0]), 0x03)
+            elif mn == "lb":
+                w = enc_i(im, reg(m.group(2)), 0, reg(a[0]), 0x03)
             elif mn == "sw":
                 w = enc_s(im, reg(a[0]), reg(m.group(2)), 2)
             else:  # sb
@@ -199,6 +204,13 @@ def assemble(lines):
             w = enc_j(tgt - addr, reg(a[0]))
         elif mn == "jalr":
             w = enc_i(num(a[2]), reg(a[1]), 0, reg(a[0]), 0x67)
+        elif mn in ("csrrw", "csrrsi", "csrrci"):
+            csr = num(a[1])
+            src = reg(a[2]) if mn == "csrrw" else num(a[2]) & 0x1F
+            f3 = {"csrrw": 1, "csrrsi": 6, "csrrci": 7}[mn]
+            w = (csr << 20) | (src << 15) | (f3 << 12) | (reg(a[0]) << 7) | 0x73
+        elif mn == "uret":
+            w = 0x00200073
         elif mn == "ecall":
             w = 0x00000073
         elif mn == "print":

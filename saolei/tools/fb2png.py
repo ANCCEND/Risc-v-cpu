@@ -60,7 +60,10 @@ def load_font_from_rtl(path=None):
     parts = re.split(r"6'd(\d+)\s*:", m.group(0))
     for i in range(1, len(parts) - 1, 2):       # 奇数下标是字形号，后一格是它的分支体
         idx, seg = int(parts[i]), parts[i + 1]
-        rows = [0] * 8
+        # The last arm of the RTL ternary is the default row. Glyphs such as
+        # the covered square and explosion have nonzero bottom rows.
+        default = re.search(r":\s*8'h([0-9A-Fa-f]{2})\s*;", seg)
+        rows = [int(default.group(1), 16) if default else 0] * 8
         pairs = re.findall(r"\(r == 3'd(\d+)\)\s*\?\s*8'h([0-9A-Fa-f]{2})", seg)
         if pairs:
             for k, v in pairs:
@@ -176,7 +179,7 @@ def draw_term(fb, cur, cursor_box, note=""):
             g, c = cell_of(fb, y * COLS + x)
             r, gg, b = PAL[c]
             ch = cell_char(g)
-            if cursor_box and (x, y) == cur:
+            if cursor_box and (y, x) == cur:
                 cells.append("\x1b[7m\x1b[38;2;%d;%d;%dm%s" % (r * 17, gg * 17, b * 17,
                                                               ch if ch != ' ' else '_'))
             else:
@@ -225,7 +228,7 @@ def main():
             g, c = cell_of(fb, cy * COLS + cx)
             px_on = (font.get(g, [0] * 8)[fy] >> (7 - fx)) & 1
             col = c if px_on else bg
-            if cursor_box and (cx, cy) == cur:
+            if cursor_box and (cy, cx) == cur:
                 # 光标格：四边 2 像素黄色框，与 cpu21_vga.v 的 cursor_box 一致
                 ox, oy = x % CELL_PX, y % CELL_PX
                 if ox < 2 or ox > CELL_PX - 3 or oy < 2 or oy > CELL_PX - 3:
@@ -240,4 +243,5 @@ def main():
     draw_term(fb, cur, cursor_box, dump_note(src))
 
 
-main()
+if __name__ == "__main__":
+    main()

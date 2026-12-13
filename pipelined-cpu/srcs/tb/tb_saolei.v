@@ -4,7 +4,7 @@
 //
 // 做法：跑真实的板级顶层 cpu21_board_top（宏 SAOLEI_ROM = 扫雷程序），用 5 向按键
 // 模拟鼠标（板上 BTNC = 左键、BTNU/D/L/R = 上下左右，R15=SW3 = 插旗模式），
-// 定期把显存 1200 字节 dump 成文本；再由 saolei/tools/fb2png.py 按 cpu21_vga.v
+// 定期把显存 2400 字节 dump 成文本；再由 saolei/tools/fb2png.py 按 cpu21_vga.v
 // 里的 8x8 字库与 3 位调色板还原成 PNG —— 等价于给 VGA 画面"截图"。
 //
 // 编译（注意两个 -d 都要带 SAOLEI_ROM）：
@@ -13,7 +13,7 @@
 //   xelab -d SAOLEI_ROM -top tb_saolei -snapshot saolei_sim
 //   xsim   saolei_sim -tclbatch run_all.tcl
 //
-// 说明：为了在仿真里按键快一点，用 defparam 把 cpu21_pointer 的去抖采样周期
+// 说明：为了在仿真里按键快一点，通过参数把 cpu21_pointer 的去抖采样周期
 // 从 50000 个 CPU 周期（1 ms @50 MHz）压到 50（1 us），这样每次"按键"只要几微秒
 // 就能产生一个事件；上板时那个参数仍然是 50000，行为不变。
 // =============================================================================
@@ -54,6 +54,7 @@ module tb_saolei;
                         .btnl    (btnl),
                         .btnr    (btnr),
                         .sw_flag (sw_flag),
+                        .hid_sel (1'b0),
                         .led     (led),
                         .led_we  (led_we),
                         .an      (an),
@@ -70,395 +71,202 @@ module tb_saolei;
 
     // （按键去抖已通过上面的 POINTER_SAMPLE_DIV(50) 参数加速，不用 defparam）
 
-    // ---------------------------------------------------------------- 按键
-    // which: 0=go(左键) 1=btnu 2=btnd 3=btnl 4=btnr
-    task press;
-        input integer which;
-        input integer us;      // 按住时长（微秒）
-        begin
-            case (which)
-                0:
-                    go   = 1'b1;
-                1:
-                    btnu = 1'b1;
-                2:
-                    btnd = 1'b1;
-                3:
-                    btnl = 1'b1;
-                4:
-                    btnr = 1'b1;
-            endcase
-            #(us * 1000);
-            case (which)
-                0:
-                    go   = 1'b0;
-                1:
-                    btnu = 1'b0;
-                2:
-                    btnd = 1'b0;
-                3:
-                    btnl = 1'b0;
-                4:
-                    btnr = 1'b0;
-            endcase
-            #(200 * 1000);     // 松开后留 200 us 让 CPU 消费事件
-        end
-    endtask
-
-    task click;                // 左键点一下
-        begin
-            press(0, 50);
-        end
-    endtask
-
-    // ---------------------------------------------------------------- 显存 dump
-    integer fh, w, b;
-    integer cursor_row, cursor_col;
-
-    // ---- 统计：MMIO 显存写脉冲数 + 当前非零格数 ----
-    integer fb_we_cnt = 0;
-    always @(posedge dut.clk_cpu)
-        if (dut.fb_we)
-            fb_we_cnt = fb_we_cnt + 1;
-
-    // ---- 鼠标事件链路三个关键节点 ----
-    //   ptr_ev  : cpu21_pointer 产生事件（ev_valid_o 高的周期数）
-    //   irq_hi  : 鼠标中断线 irq_vec[0] 为高的周期数
-    //   irq_rise: 该线的上升沿次数（CPU 按上升沿响应中断）
-    integer ptr_ev = 0, irq_hi = 0, irq_rise = 0;
-    reg     irq_prev_q;
-    initial
-        irq_prev_q = 1'b0;
+    // Only board pins are driven. RAM is read for the oracle, never written.
+    // Symbols and idle-loop PCs are from the distributed 1354-word audio ROM.
+    localparam MINES='h874, OPENED='h7bc, FLAGS='h7b8, STATE='h7b4,
+               LOST='h8c8, HEAD='h8d0, TAIL='h8cc, DIFF='h7a8, IN_LEVEL=8;
+    wire [4:0] row = dut.u_vga.cursor_i[12:8];
+    wire [5:0] col = dut.u_vga.cursor_i[5:0];
+    wire [31:0] pc = dut.u_cpu.ex_pc_o;
+    integer events=0, nested=0, frames=0;
     always @(posedge dut.clk_cpu) begin
-        if (dut.g_btn.u_ptr.ev_valid_o)
-            ptr_ev = ptr_ev + 1;
-        if (dut.irq_vec[0])
-            irq_hi = irq_hi + 1;
-        irq_prev_q <= dut.irq_vec[0];
-        if (dut.irq_vec[0] && !irq_prev_q)
-            irq_rise = irq_rise + 1;
+        if (dut.ptr_valid) events=events+1;
+        if (dut.irq_level_q==1 && dut.irq_level==2) nested=nested+1;
+        if (dut.px_tick && dut.u_vga.hx==799 && dut.u_vga.vy==524) frames=frames+1;
     end
-
-    // 每毫秒打一行，观察事件链路
-    integer tick_ms;
-    initial
-        for (tick_ms = 1; tick_ms <= 20; tick_ms = tick_ms + 1) begin
-            #1000000;
-            $display("[mouse] %0t ns: ptr_ev=%0d irq_hi=%0d irq_rise=%0d", $time, ptr_ev, irq_hi, irq_rise);
+    task check;
+        input ok;
+        input [511:0] what;
+        begin
+            if (ok!==1'b1) begin
+                $display("FAIL %0s pc=%h irq=%d cursor=%d,%d state=%d opened=%d flags=%d lost=%d",
+                         what,pc,dut.irq_level,row,col,dut.ram[STATE/4],dut.ram[OPENED/4],
+                         dut.ram[FLAGS/4],dut.ram[LOST/4]);
+                $finish;
+            end
         end
-
-    integer nz_cnt = 0;      // 当前非零格数（dump 时统计）
-
-    // ---- PC 热点直方图：确定 CPU 此刻卡在哪个循环 ----
-    integer pc_hist[0:255];
-    integer pi;
-    initial
-        for (pi = 0; pi < 256; pi = pi + 1)
-            pc_hist[pi] = 0;
-    always @(posedge dut.clk_cpu)
-        pc_hist[dut.u_cpu.pc_q[9:2]] = pc_hist[dut.u_cpu.pc_q[9:2]] + 1;
-
-    // ---- 探针：控制流日志 ----
-    // 1) 记录所有非顺序跳转（1 ms 之后、最多 300 条），用来复盘"跑飞"的路径；
-    // 2) 单独标出跳进 ISR 段之间空洞（0x194-0x1FF / 0x218-0x2FF）的时刻。
-    reg [31:0] pc_prev;
-    integer    jmp_log;
+    endtask
     initial begin
-        pc_prev = 32'hFFFF_FFFF;
-        jmp_log = 0;
+        #250000000;
+        check(0,"timeout waiting for firmware");
     end
-    always @(posedge dut.clk_cpu) begin
-        pc_prev <= dut.u_cpu.pc_q;
-        if (dut.u_cpu.pc_q != (pc_prev + 32'd4)) begin
-            if ($time > 1000000 && jmp_log < 300) begin
-                $display("[jmp] %0t ns: 0x%03h -> 0x%03h", $time, pc_prev, dut.u_cpu.pc_q);
-                jmp_log = jmp_log + 1;
-            end
-            if ((dut.u_cpu.pc_q >= 32'h0000_0194 && dut.u_cpu.pc_q < 32'h0000_0200) ||
-                    (dut.u_cpu.pc_q >= 32'h0000_0218 && dut.u_cpu.pc_q < 32'h0000_0300))
-                $display("[gap] %0t ns: PC 0x%03h -> 0x%03h （跳进空洞）", $time, pc_prev, dut.u_cpu.pc_q);
-        end
-    end
-
-    task dump_pc;
-        integer i1, i2, best, besti;
-        begin
-            $display("  [pc] 热点（pc, 命中数）:");
-            for (i1 = 0; i1 < 3; i1 = i1 + 1) begin
-                best = -1;
-                besti = -1;
-                for (i2 = 0; i2 < 256; i2 = i2 + 1)
-                    if (pc_hist[i2] > best) begin
-                        best = pc_hist[i2];
-                        besti = i2;
-                    end
-                if (besti >= 0 && best > 0) begin
-                    $display("      pc=0x%03h  count=%0d", besti << 2, best);
-                    pc_hist[besti] = 0;
-                end
-            end
-        end
-    endtask
-
-    // ---- RAM 窗口（核对变量地址映射）----
-    task dump_ramwin;
-        integer i3;
-        begin
-            $display("  [ram] 0x00..0x3F: %08h %08h %08h %08h %08h %08h %08h %08h",
-                     dut.ram[0], dut.ram[1], dut.ram[2], dut.ram[3],
-                     dut.ram[4], dut.ram[5], dut.ram[6], dut.ram[7]);
-            $display("  [ram] 0x100..0x11F: %08h %08h %08h %08h %08h %08h %08h %08h",
-                     dut.ram[32'h0100 >> 2], dut.ram[32'h0104 >> 2],
-                     dut.ram[32'h0108 >> 2], dut.ram[32'h010C >> 2],
-                     dut.ram[32'h0110 >> 2], dut.ram[32'h0114 >> 2],
-                     dut.ram[32'h0118 >> 2], dut.ram[32'h011C >> 2]);
-        end
-    endtask
-
-    //   最新版（显存每格 2 字节、难度三档不同尺寸）变量地址：
-    //   g_exit=0x04 g_in_level=0x08 acc_y=0x78C acc_x=0x790 cur_c=0x794
-    //   cur_r=0x798 g_difficulty=0x7A0 g_mines=0x7A4 g_first_done=0x7A8
-    //   g_state=0x7AC flags_cnt=0x7B0 opened_cnt=0x7B4
-    //   flag_bm=0x7F4 open_bm=0x830 mine_bm=0x86C
-    //   g_ncells=0x8B4 g_evq_lost=0x8C0 g_evq_tail=0x8C4 g_evq_head=0x8C8
-    task dump_vars;
-        begin
-            $display("  [vars] exit=%0d in_level=%0d cur=(r%0d,c%0d) acc=(%0d,%0d) diff=%0d mines=%0d first=%0d state=%0d flags=%0d opened=%0d lost=%0d evq(h=%0d,t=%0d)",
-                     dut.ram[32'h0004 >> 2], dut.ram[32'h0008 >> 2],
-                     dut.ram[32'h0798 >> 2], dut.ram[32'h0794 >> 2],
-                     dut.ram[32'h0790 >> 2], dut.ram[32'h078C >> 2],
-                     dut.ram[32'h07A0 >> 2], dut.ram[32'h07A4 >> 2],
-                     dut.ram[32'h07A8 >> 2], dut.ram[32'h07AC >> 2],
-                     dut.ram[32'h07B0 >> 2], dut.ram[32'h07B4 >> 2],
-                     dut.ram[32'h08C0 >> 2],
-                     dut.ram[32'h08C8 >> 2], dut.ram[32'h08C4 >> 2]);
-        end
-    endtask
-
     task dump_fb;
         input [1023:0] fname;
-        integer k2, b2;
+        integer f,w,b;
         begin
-            nz_cnt = 0;
-            for (k2 = 0; k2 < 600; k2 = k2 + 1)
-                for (b2 = 0; b2 < 4; b2 = b2 + 1)
-                    if (dut.fb[k2][b2*8 +: 8] != 8'h00)
-                        nz_cnt = nz_cnt + 1;
-            cursor_row = dut.u_vga.cursor_i[12:8];
-            cursor_col = dut.u_vga.cursor_i[4:0];
-            fh = $fopen(fname, "w");
-            $fwrite(fh, "# tb_saolei framebuffer dump\n");
-            $fwrite(fh, "TIME %0t\n", $time);
-            $fwrite(fh, "CURSOR %0d %0d\n", cursor_row, cursor_col);
-            $fwrite(fh, "CTRL 0x%02X\n", dut.u_vga.ctrl_i[7:0]);
-            $fwrite(fh, "STATS fb_we=%0d nonzero=%0d\n", fb_we_cnt, nz_cnt);
-            $fwrite(fh, "FB 2400\n");
-            for (w = 0; w < 600; w = w + 1)
-                for (b = 0; b < 4; b = b + 1)
-                    $fwrite(fh, "%02X\n", dut.fb[w][b*8 +: 8]);
-            $fclose(fh);
-            $display("[tb_saolei] %0t ns  dump -> %0s (cursor=%0d,%0d fb_we=%0d nonzero=%0d)",
-                     $time, fname, cursor_row, cursor_col, fb_we_cnt, nz_cnt);
-            dump_vars;
-            dump_pc;
-            dump_ramwin;
+            f=$fopen(fname,"w");
+            check(f!=0,"open dump");
+            $fwrite(f,"CURSOR %0d %0d\nCTRL 0x%02X\nFB 2400\n",row,col,dut.u_vga.ctrl_i[7:0]);
+            for(w=0;w<600;w=w+1)
+                for(b=0;b<4;b=b+1)
+                    $fwrite(f,"%02X\n",dut.fb[w][b*8 +: 8]);
+            $fclose(f);
         end
     endtask
-
-    // ---------------------------------------------------------------- 完整一局用的工具
-    // 从 RAM 的位图里取一位（mine_bm @0x86C / open_bm @0x830 / flag_bm @0x7F4）
-    function integer bitof;
-        input integer base;
-        input integer idx;
-        begin
-            bitof = (dut.ram[(base >> 2) + (idx >> 5)] >> (idx & 31)) & 1;
-        end
+    function [7:0] glyph;
+        input integer r,c;
+        begin glyph=dut.fb[r*20+c/2] >> ((c%2)*16); end
     endfunction
-
-    // 已揭开格数：直接读程序里的 opened_cnt（0x7B4）
-    integer open_n;
-    task count_open;
+    function integer mine;
+        input integer i;
+        begin mine=(dut.ram[MINES/4+i/32] >> (i%32)) & 1; end
+    endfunction
+    // Synchronize on completed event processing instead of guessing flood-fill delays.
+    task idle;
         begin
-            open_n = dut.ram[32'h07B4 >> 2];
+            @(negedge dut.clk_cpu);
+            while (!((pc===32'h1424 || pc===32'h1310) &&
+                     dut.ram[HEAD/4]===dut.ram[TAIL/4]))
+                @(negedge dut.clk_cpu);
+            check(dut.ram[LOST/4]==0,"software queue overflow");
         end
     endtask
-
-    // 快速按键（按住/松开时长都可控）：去抖周期已由 POINTER_SAMPLE_DIV=50 缩短
-    task press_t;
-        input integer which;
-        input integer hold_us;
-        input integer gap_us;
+    task press;
+        input [4:0] keys;
+        integer prev;
         begin
-            case (which)
-                0:
-                    go   = 1'b1;
-                1:
-                    btnu = 1'b1;
-                2:
-                    btnd = 1'b1;
-                3:
-                    btnl = 1'b1;
-                default:
-                    btnr = 1'b1;
-            endcase
-            #(hold_us * 1000);
-            case (which)
-                0:
-                    go   = 1'b0;
-                1:
-                    btnu = 1'b0;
-                2:
-                    btnd = 1'b0;
-                3:
-                    btnl = 1'b0;
-                default:
-                    btnr = 1'b0;
-            endcase
-            #(gap_us * 1000);
+            prev=events;
+            {go,btnu,btnd,btnl,btnr}=keys;
+            #4000;
+            {go,btnu,btnd,btnl,btnr}=0;
+            #4000;
+            idle;
+            check(events==prev+1,"button event count");
         end
     endtask
-
-    task click_t;
+    task move_to;
+        input integer r,c;
+        integer n;
         begin
-            press_t(0, 30, 150);
+            for(n=0;n<72 && (row!=r || col!=c);n=n+1)
+                if(row>r) press(8);
+                else if(row<r) press(4);
+                else if(col>c) press(2);
+                else press(1);
+            check(row==r && col==c,"move");
         end
     endtask
-
-    // 把光标移到盘面格 (tr, tc)：每次按键后等软件把事件消化掉再回读位置，
-    // 丢了/多了事件都能自动纠正。盘面格 (0,0) 对应网格 (BOARD_R0, BOARD_C0) = (7, 12)。
-    task move_to_cell;
-        input integer tr;
-        input integer tc;
-        integer cr, cc2;
+    task menu;
         begin
-            cr  = dut.ram[32'h0418 >> 2];
-            cc2 = dut.ram[32'h0414 >> 2];
-            while (cr > (7 + tr)) begin
-                press_t(1, 20, 120);
-                cr = dut.ram[32'h0418 >> 2];
-            end
-            while (cr < (7 + tr)) begin
-                press_t(2, 20, 120);
-                cr = dut.ram[32'h0418 >> 2];
-            end
-            while (cc2 > (12 + tc)) begin
-                press_t(3, 20, 120);
-                cc2 = dut.ram[32'h0414 >> 2];
-            end
-            while (cc2 < (12 + tc)) begin
-                press_t(4, 20, 120);
-                cc2 = dut.ram[32'h0414 >> 2];
-            end
+            check(dut.ram[IN_LEVEL/4]==0 && dut.irq_level==0 && row==20 && col==19 &&
+                  glyph(20,17)==34 && glyph(20,21)==35 && dut.led_data==1,"menu/URET");
         end
     endtask
-
-    // 落位 + 校验：没到位就重试（最多 6 次），彻底避免“以为到了、实际差一格”去点错格
-    task goto_cell;
-        input integer tr;
-        input integer tc;
-        integer tries;
+    integer width_cells,height_cells,r0,c0,total,goal;
+    task start_game;
+        input integer difficulty,w,h,m;
+        integer i,n,dr,dc;
         begin
-            tries = 0;
-            while (((dut.ram[32'h0418 >> 2] != (7 + tr)) || (dut.ram[32'h0414 >> 2] != (12 + tc))) && (tries < 6)) begin
-                move_to_cell(tr, tc);
-                #(300 * 1000);
-                tries = tries + 1;
+            width_cells=w; height_cells=h; total=w*h; goal=total-m;
+            r0=(30-h)/2; c0=(40-w)/2;
+            if(dut.ram[DIFF/4]!=difficulty) begin
+                move_to(14+difficulty*2,19);
+                press(16);
+                menu;
             end
-            if (tries >= 6)
-                $display("  [game] !!! 定位 (%0d,%0d) 失败，实际 cur=(%0d,%0d)", tr, tc,
-                         dut.ram[32'h0418 >> 2], dut.ram[32'h0414 >> 2]);
+            check(dut.ram[DIFF/4]==difficulty,"difficulty selection");
+            press(16);
+            check(dut.irq_level==1 && dut.ram[IN_LEVEL/4]==1 && dut.led_data==m &&
+                  dut.ram[STATE/4]==0 && dut.ram[OPENED/4]==0 && dut.ram[FLAGS/4]==0 &&
+                  row==r0+h/2 && col==c0+w/2,"level entry");
+            for(i=0;i<total;i=i+1)
+                check(glyph(r0+i/w,c0+i%w)==9,"covered board");
+            if(difficulty==1) dump_fb("fb_01_level.txt");
+            press(16);
+            n=0;
+            for(i=0;i<total;i=i+1) begin
+                n=n+mine(i);
+                dr=i/w-h/2; dc=i%w-w/2;
+                if(dr>=-1 && dr<=1 && dc>=-1 && dc<=1)
+                    check(!mine(i) && glyph(r0+i/w,c0+i%w)<=8,"first click protection");
+            end
+            check(n==m && dut.ram[STATE/4]==0 && dut.ram[OPENED/4]>=9,"mine count and flood fill");
+            $display("START %0dx%0d mines=%0d first_open=%0d",w,h,n,dut.ram[OPENED/4]);
         end
     endtask
-
-    // 扫完全盘：安全格揭开、雷格插旗；雷区位置直接从 RAM 里的 mine_bm 读
-    task sweep_board;
-        integer rr, cc, idx;
-        begin : sweep_blk
-            for (rr = 0; rr < 16; rr = rr + 1) begin
-                for (cc = 0; cc < 16; cc = cc + 1) begin
-                    idx = rr * 16 + cc;
-                    goto_cell(rr, cc);
-                    if (bitof(32'h0000_086C, idx) != 0) begin
-                        sw_flag = 1'b1;
-                        #(30 * 1000);
-                        click_t;
-                        sw_flag = 1'b0;
-                        #(30 * 1000);
+    task toggle;
+        begin
+            sw_flag=1; press(16); sw_flag=0;
+        end
+    endtask
+    task win_game;
+        integer r,c,i,j,a,b,adj;
+        begin
+            for(r=0;r<height_cells;r=r+1)
+                for(j=0;j<width_cells;j=j+1) begin
+                    c=(r%2==0)?j:width_cells-1-j;
+                    i=r*width_cells+c;
+                    if(dut.ram[STATE/4]==0 && glyph(r0+r,c0+c)==9) begin
+                        move_to(r0+r,c0+c);
+                        if(mine(i)) toggle;
+                        else press(16);
                     end
-                    else
-                        click_t;
-                    // 中途退出关卡就立即报警并收手
-                    if (dut.ram[32'h0008 >> 2] == 0) begin
-                        $display("  [game] *** 在盘面 (%0d,%0d) 处退出了关卡！cur=(%0d,%0d) state=%0d",
-                                 rr, cc, dut.ram[32'h0798 >> 2], dut.ram[32'h0794 >> 2],
-                                 dut.ram[32'h07AC >> 2]);
-                        disable sweep_blk;
-                    end
-                    // 赢了/输了也收手
-                    if (dut.ram[32'h07AC >> 2] != 0)
-                        disable sweep_blk;
                 end
-                count_open;
-                $display("  [game] 第 %0d 行扫完：已揭开 %0d / %0d, state=%0d, 旗=%0d, cur=(%0d,%0d)",
-                         rr, open_n,
-                         (dut.ram[32'h08B4 >> 2] - dut.ram[32'h07A4 >> 2]),
-                         dut.ram[32'h07AC >> 2], dut.ram[32'h07B0 >> 2],
-                         dut.ram[32'h0798 >> 2], dut.ram[32'h0794 >> 2]);
-                if (rr == 3)
-                    dump_fb("fb_10_sweep_a.txt");
-                if (rr == 7)
-                    dump_fb("fb_11_sweep_b.txt");
-                if (rr == 11)
-                    dump_fb("fb_12_sweep_c.txt");
+            check(dut.ram[STATE/4]==1 && dut.led_data=='hF00D &&
+                  dut.ram[OPENED/4]==goal,"win");
+            for(i=0;i<total;i=i+1) begin
+                r=i/width_cells; c=i%width_cells;
+                if(mine(i)) check(glyph(r0+r,c0+c)==10,"winning flag");
+                else begin
+                    adj=0;
+                    for(a=r-1;a<=r+1;a=a+1)
+                        for(b=c-1;b<=c+1;b=b+1)
+                            if(a>=0 && b>=0 && a<height_cells && b<width_cells)
+                                adj=adj+mine(a*width_cells+b);
+                    check(glyph(r0+r,c0+c)==adj,"adjacent mine digit");
+                end
             end
+            $display("WIN opened=%0d/%0d checked_tiles=%0d flags_before_auto=%0d",dut.ram[OPENED/4],goal,total,dut.ram[FLAGS/4]);
         end
     endtask
-
-    // ---------------------------------------------------------------- 主流程
+    integer target;
     initial begin
-        $display("[tb_saolei] === start (SAOLEI_ROM)：完整一局 ===");
-        #2000;
-        rst_n = 1'b1;
-
-        // 1) 开始界面
-        #(2 * 1000000);
-        dump_fb("fb_00_start.txt");
-
-        // 2) 点 START（光标初始就停在按钮上）-> 写 LEVEL -> IRQ1 进关卡
-        click_t;
-        #(2 * 1000000);
-        dump_fb("fb_01_level.txt");
-        $display("  [game] 进关卡：in_level=%0d state=%0d", dut.ram[32'h0008 >> 2], dut.ram[32'h07AC >> 2]);
-
-        // 3) 关卡内点盘面中心一格：放雷 + 首次展开（第一下必安全）
-        click;
-        #(3 * 1000000);
+        #2000; rst_n=1;
+        idle; menu; dump_fb("fb_00_start.txt");
+        start_game(1,16,16,40);
         dump_fb("fb_02_firstclick.txt");
-        count_open;
-        $display("  [game] 首次点击后：first=%0d 已揭开 %0d / %0d state=%0d diff=%0d",
-                 dut.ram[32'h07A8 >> 2], open_n,
-                 (dut.ram[32'h08B4 >> 2] - dut.ram[32'h07A4 >> 2]),
-                 dut.ram[32'h07AC >> 2], dut.ram[32'h07A0 >> 2]);
-
-        // 4) 蛇形扫完全盘：揭开全部 216 个安全格 + 给 40 颗雷插旗 -> 目标通关
-        sweep_board;
-        #(3 * 1000000);
+        win_game;
         dump_fb("fb_13_after_sweep.txt");
-        count_open;
-        $display("  [game] 扫完后：已揭开 %0d / %0d, 旗=%0d, state=%0d, 丢事件=%0d",
-                 open_n, (dut.ram[32'h08B4 >> 2] - dut.ram[32'h07A4 >> 2]),
-                 dut.ram[32'h07B0 >> 2], dut.ram[32'h07AC >> 2], dut.ram[32'h08C0 >> 2]);
-
-        // 5) 通关后再点一下 = 返回背景（回到开始界面）
-        click_t;
-        #(3 * 1000000);
-        dump_fb("fb_14_back_to_start.txt");
-
-        $display("  [game] === 结束：state=%0d（1=WIN 2=LOSE）已揭开 %0d/%0d 旗=%0d 丢事件=%0d ===",
-                 dut.ram[32'h07AC >> 2], open_n,
-                 (dut.ram[32'h08B4 >> 2] - dut.ram[32'h07A4 >> 2]),
-                 dut.ram[32'h07B0 >> 2], dut.ram[32'h08C0 >> 2]);
+        press(16); menu; dump_fb("fb_14_back_to_start.txt");
+        start_game(0,9,9,10);
+        for(target=0;target<total && !mine(target);target=target+1) begin end
+        move_to(r0+target/width_cells,c0+target%width_cells);
+        toggle;
+        check(glyph(row,col)==10 && dut.ram[FLAGS/4]==1 && dut.led_data==9,"flag");
+        press(16);
+        check(glyph(row,col)==10 && dut.ram[STATE/4]==0,"flag blocks reveal");
+        toggle;
+        check(glyph(row,col)==9 && dut.ram[FLAGS/4]==0 && dut.led_data==10,"unflag");
+        press(16);
+        check(glyph(row,col)==12 && dut.ram[STATE/4]==2 && dut.led_data=='hDEAD,"loss");
+        $display("LOSE flag, protected click, unflag and explosion verified");
+        dump_fb("fb_15_lose.txt");
+        press(16); menu;
+        start_game(0,9,9,10);
+        win_game; dump_fb("fb_easy_win.txt");
+        press(16); menu;
+        start_game(2,30,16,99);
+        dump_fb("fb_16_hard.txt");
+        win_game; dump_fb("fb_hard_win.txt");
+        press(16); menu;
+        start_game(1,16,16,40);
+        move_to(r0-1,c0-1); press(16); menu;
+        dump_fb("fb_final_menu.txt");
+        if (frames!=dut.u_cpu.u_mmio.frame_q)
+            $display("NOTE VGA and MMIO frame counts differ, check BGM tempo");
+        check(nested>0 && dut.ram[LOST/4]==0,"IRQ2 during IRQ1");
+        $display("PASS saolei WIN/LOSE/EXIT events=%0d nested=%0d lost=%0d frames=%0d MMIO_frames=%0d",
+                 events,nested,dut.ram[LOST/4],frames,dut.u_cpu.u_mmio.frame_q);
         $finish;
     end
-
 endmodule

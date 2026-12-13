@@ -1,5 +1,21 @@
 # `cpu21-riscv-4.circ` 的 Verilog 实现
 
+**Nexys4 DDR 像素版**　[上板说明与仿真方法](saolei/fpga/README.md)。专用工程 `pipelined-cpu/create_project_saolei.tcl` 默认同时启用 `SAOLEI_ROM` 和 `SAOLEI_PIXEL`。下载后由 FPGA 直接输出 VGA，游戏无需电脑参与。
+
+**无板鼠标演示**　Windows 下双击 [鼠标扫雷.cmd](鼠标扫雷.cmd)。电脑鼠标通过 PS/2 串行仿真驱动现有 CPU 和扫雷 ROM，按 H 可同时查看 VGA 原画与中断数据。详见[使用说明](saolei/desktop/README.md)。
+
+## 像素扫雷演示与验收
+
+[观看 5 分 20 秒技术讲解](像素扫雷_技术展示/01_RISC-V像素扫雷_配音字幕版.mp4) · [分镜讲稿](像素扫雷_技术展示/分镜讲稿.md) · [字幕与配音素材](像素扫雷_技术展示) · [鼠标中断与像素寻址](像素扫雷_技术展示/导览与技术说明.md)
+
+![初级棋盘的 VGA 仿真输出](FPGA像素扫雷/VGA输出/easy.png)
+
+- 在 Nexys4 DDR 上演示时，下载[标准版 bit 文件](FPGA像素扫雷/saolei_pixel.bit)，按[上板说明](FPGA像素扫雷/使用说明.md)连接 VGA 和操作按键。
+- [实板验收记录](FPGA像素扫雷/上板验收.md)来自带 VIO 的调试版。附带板内采样、仿真 RGB 帧和复核脚本，可在没有开发板时复核 9 次帧签名。
+- [校验清单](FPGA像素扫雷/SHA256.txt)覆盖上板包中的固件和验收材料，路径相对于仓库根目录。
+
+## 处理器设计
+
 处理器顶层文件：`pipelined-cpu/srcs/rtl/cpu21_riscv_redirect_int_bpb.v`
 
 该设计对应原电路中的“重定向流水线+中断+分支预测”部分，顶层模块为
@@ -621,7 +637,7 @@ CPU 时钟 6.25 MHz → 50 MHz（快 8 倍），并且乘除法不再位于关�
 # 1) 生成扫雷的 ROM 镜像（改了 saolei/sw/*.c 之后必须重跑这一步）
 cd saolei
 powershell -ExecutionPolicy Bypass -File tools\build.ps1 `
-    -Prefix 'C:\Users\29653\tools\riscv\xpack-riscv-none-elf-gcc-15.2.0-1\bin\riscv-none-elf-'
+    -Prefix 'C:\tools\riscv\xpack-riscv-none-elf-gcc-15.2.0-1\bin\riscv-none-elf-'
 
 # 2) 一键建"扫雷专用"工程（先清掉旧的同名工程再重建；sources_1 和 sim_1 都固定定义 SAOLEI_ROM）
 cd ..\pipelined-cpu

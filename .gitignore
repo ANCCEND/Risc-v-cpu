@@ -24,3 +24,7 @@ vivado*.backup.log
 
 # saolei 的构建产物（tools/build.ps1 一键重建，不入库）
 saolei/build/
+# Local tests and Python cache
+pipelined-cpu/_checks/
+__pycache__/
+*.py[cod]

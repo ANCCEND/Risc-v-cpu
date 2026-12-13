@@ -122,7 +122,14 @@ module cpu21_board_top #(
   // 不这样缩放的话，CPU 降频时扫描会按同样比例变慢，肉眼能看到闪烁。
   localparam integer SEG_REFRESH_DIV = 100000 / CPU_DIV;
 
+`ifdef SAOLEI_PIXEL
+  // Hold reset across startup even when the user does not press CPU_RESETN.
+  reg [7:0] power_up = 0;
+  always @(posedge clk100) power_up <= {power_up[6:0],1'b1};
+  wire arst = ~rst_n | ~power_up[7];
+`else
   wire        arst = ~rst_n;  // 异步复位（高有效）
+`endif
 
   // ---------------------------------------------------------------------------
   // 时钟：100 MHz / CPU_DIV 给 CPU。默认 50 MHz（CLK_DIV=2）；跑中断综合测试
@@ -199,7 +206,18 @@ module cpu21_board_top #(
   wire mouse_irq, level_irq;  // 鼠标事件中断 / 软件中断（关卡入口）
   wire [1:0] irq_level;  // 当前正在服务的中断级别（0 = 不在中断里，1/2/3 = 在 ISR 里）
   wire frame_tick;
-  wire [15:0] sw_vec = {12'b0, sw_flag, irq_sw};
+`ifdef SAOLEI_VIO
+  // Optional lab build only. VIO drives the same debounce and IRQ path as
+  // the physical controls. No access to ROM, RAM, or internal CPU registers.
+  (* keep = "true" *) wire [5:0] test_keys;
+  wire [127:0] video_report;
+  (* dont_touch = "true" *) reg [127:0] pixel_report;
+  always @(posedge clk_cpu) pixel_report <= video_report;
+  pixel_vio u_pixel_vio (.clk(clk_cpu), .probe_in0(pixel_report), .probe_out0(test_keys));
+`else
+  wire [5:0] test_keys = 6'b0;
+`endif
+  wire [15:0] sw_vec = {12'b0, sw_flag | test_keys[5], irq_sw};
   // 中断连线：SW0 与鼠标共用一个入口，SW1 与"关卡入口"共用一个入口。
   // 中断线对应关系（必须与 saolei/sw/linker.ld、mmio.h 的约定一致）：
   //   irq_vec[0] = IRQ1 -> 入口 0x100 = 关卡（游戏），由 LEVEL 软件中断拉起
@@ -455,14 +473,30 @@ module cpu21_board_top #(
   // ---- VGA 像素节拍：50 MHz CPU 每 2 拍、100 MHz CPU 每 4 拍 => 25 MHz ----
   localparam integer PIXEL_DIV = (CPU_DIV == 1) ? 4 : 2;
   reg [1:0] px_div_q;
+`ifdef SAOLEI_PIXEL
+  // This counter drives block RAM clock enables. Keep its reset synchronous
+  // to avoid asynchronous enable transitions during a board reset.
+  always @(posedge clk_cpu) begin
+    if (reset) px_div_q <= 2'd0;
+`else
   always @(posedge clk_cpu or posedge arst) begin
     if (arst) px_div_q <= 2'd0;
+`endif
     else if (px_div_q == PIXEL_DIV - 1) px_div_q <= 2'd0;
     else px_div_q <= px_div_q + 2'd1;
   end
   wire px_tick = (px_div_q == 2'd0);
 
+`ifdef SAOLEI_PIXEL
+  cpu21_saolei_video #(.CLK_HZ(100000000 / CPU_DIV)) u_vga (
+      .level_i(level_irq), .led_i(led_data), .seg_i(seg_data),
+      .flag_i(sw_vec[3] | sw_vec[0]), .hid_i(hid_sel),
+`ifdef SAOLEI_VIO
+      .report_o(video_report),
+`endif
+`else
   cpu21_vga u_vga (
+`endif
       .clk         (clk_cpu),
       .reset       (reset),
       .tick        (px_tick),
@@ -496,7 +530,7 @@ module cpu21_board_top #(
   wire ev_valid;
   wire [7:0] ev_dx, ev_dy;
   wire [4:0] ev_btn;
-  wire [4:0] btn_vec = {go, btnu, btnd, btnl, btnr};  // {BTNC, BTNU, BTND, BTNL, BTNR}
+  wire [4:0] btn_vec = {go, btnu, btnd, btnl, btnr} | test_keys[4:0];
 
   // 1) 板载按键：永远保留（BTNC 当左键、上下左右当移动、SW3 当插旗开关）
   wire       ptr_valid;
