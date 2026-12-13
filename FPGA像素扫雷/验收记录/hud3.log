@@ -1,0 +1,21 @@
+#-----------------------------------------------------------
+# xsim v2020.2 (64-bit)
+# SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+# IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+# Start of session at: Sun Dec 13 21:43:07 2026
+# Process ID: 86064
+# Current directory: ./fpga/hud3
+# Command line: xsim.exe -mode tcl -source {xsim.dir/hud/xsim_script.tcl}
+# Log file: ./fpga/hud3/xsim.log
+# Journal file: ./fpga/hud3\xsim.jou
+#-----------------------------------------------------------
+source xsim.dir/hud/xsim_script.tcl
+# xsim {hud} -autoloadwcfg -tclbatch {run.tcl}
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+source run.tcl
+## run all
+PASS HUD menu, flags, timer, saturation, progress, win, loss
+$finish called at time : 1107970 ns : File "./fpga/hud3/tb_pixel_state.v" Line 106
+## quit
+INFO: [Common 17-206] Exiting xsim at Sun Dec 13 21:43:14 2026...

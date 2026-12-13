@@ -1,0 +1,22 @@
+#-----------------------------------------------------------
+# xsim v2020.2 (64-bit)
+# SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+# IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+# Start of session at: Sun Dec 13 21:48:50 2026
+# Process ID: 68616
+# Current directory: ./fpga/net6
+# Command line: xsim.exe -mode tcl -source {xsim.dir/decimal/xsim_script.tcl}
+# Log file: ./fpga/net6/xsim.log
+# Journal file: ./fpga/net6\xsim.jou
+#-----------------------------------------------------------
+source xsim.dir/decimal/xsim_script.tcl
+# xsim {decimal} -autoloadwcfg -tclbatch {run.tcl}
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+source run.tcl
+## run all
+PASS netlist 382 counts and signed remaining values
+$finish called at time : 5738140 ns : File "./fpga/net6/tb_pixel_decimal.v" Line 48
+run: Time (s): cpu = 00:00:01 ; elapsed = 00:00:11 . Memory (MB): peak = 916.660 ; gain = 0.000
+## quit
+INFO: [Common 17-206] Exiting xsim at Sun Dec 13 21:49:06 2026...

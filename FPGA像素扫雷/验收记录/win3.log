@@ -1,0 +1,25 @@
+#-----------------------------------------------------------
+# xsim v2020.2 (64-bit)
+# SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+# IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+# Start of session at: Sun Dec 13 21:45:24 2026
+# Process ID: 66464
+# Current directory: ./fpga/win3
+# Command line: xsim.exe -mode tcl -source {xsim.dir/video/xsim_script.tcl}
+# Log file: ./fpga/win3/xsim.log
+# Journal file: ./fpga/win3\xsim.jou
+#-----------------------------------------------------------
+source xsim.dir/video/xsim_script.tcl
+# xsim {video} -autoloadwcfg -tclbatch {run.tcl}
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+source run.tcl
+## run all
+FRAME easy21.rgb SCENE=3 REM=010 OPEN=021 XY=15,10 SIG=510ec4ba LED=0000000a
+FRAME easy62.rgb SCENE=3 REM=010 OPEN=062 XY=23,18 SIG=18fb1db2 LED=0000000a
+FRAME win.rgb SCENE=3 REM=000 OPEN=071 XY=21,10 SIG=fa718172 LED=0000f00d
+PASS 3 complete VGA frames and easy victory
+$finish called at time : 67202256 ns : File "./fpga/win3/tb_saolei_video.v" Line 131
+run: Time (s): cpu = 00:00:01 ; elapsed = 00:01:06 . Memory (MB): peak = 917.223 ; gain = 0.000
+## quit
+INFO: [Common 17-206] Exiting xsim at Sun Dec 13 21:46:37 2026...
