@@ -29,6 +29,8 @@ def main():
     app = QApplication([])
     prepare_fonts()
     w = Window()
+    for clip in w.sounds.clips.values():
+        clip.setMuted(True)  # local to this offscreen test
     w.resize(1280, 800)
     w.show()
     delays = []
@@ -85,6 +87,17 @@ def main():
     try:
         f = idle(150)
         assert not f.playing and f.level == LEVELS[1]
+        for channel, shortcut in (("music", Qt.Key_B), ("effects", Qt.Key_V)):
+            other = "effects" if channel == "music" else "music"
+            click(channel)
+            assert w.sounds.levels[channel] == 3
+            for n in (0, 1, 2):
+                key(shortcut)
+                assert w.sounds.levels == {channel: n, other: 2}
+                for name, clip in w.sounds.clips.items():
+                    if (name == "music") == (channel == "music"):
+                        assert abs(clip.volume() - (0, 0.12, 0.32, 0.65)[n]) < 0.001
+        print("PASS independent sound controls, clips=", len(w.sounds.clips), flush=True)
         save("01_menu")
         key(Qt.Key_F11)
         assert w.isFullScreen()
@@ -97,9 +110,11 @@ def main():
         assert hover(3, 0).data & 65535 == 0xC0D8
         f = click(("cell", 3, 0), True)
         assert f.led == 39 and f.data == 0x20000 and f.board[3] == 10
+        assert w.sounds.current is w.sounds.clips.get("flag")
         f = click(("cell", 3, 0))
         assert f.opened == 0 and w.started is None and f.led == 39
         assert click(("cell", 3, 0), True).led == 40
+        assert w.sounds.current is w.sounds.clips.get("unflag")
         # Three quick presses, including two on different tiles during settling.
         for x in (0, 15, 0):
             click(("cell", x, 15), True, False)
@@ -129,6 +144,7 @@ def main():
                     f = click(("cell", i % 16, i // 16))
                     assert f.outcome != LOSS, i
             assert f.outcome == WIN and f.opened == 216 and list(f.board) == expected
+            assert w.sounds.current is w.sounds.clips.get("win")
             assert w.result and w.started is None and f.remaining == 0
             save("05_won")
             click("review")
@@ -143,6 +159,7 @@ def main():
                 if f.outcome:
                     break
         assert f.outcome == LOSS and w.result and f.board.count(12) == 1
+        assert w.sounds.current is w.sounds.clips.get("defeat")
         save("07_lost")
         f = click("retry")
         assert f.playing and not f.opened and not f.outcome and w.elapsed == 0

@@ -55,6 +55,7 @@ module tb_saolei;
                         .btnr    (btnr),
                         .sw_flag (sw_flag),
                         .hid_sel (1'b0),
+                        .mouse_speed (2'b00),
                         .led     (led),
                         .led_we  (led_we),
                         .an      (an),

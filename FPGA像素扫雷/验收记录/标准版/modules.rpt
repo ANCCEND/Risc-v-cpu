@@ -1,7 +1,7 @@
 Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
 ------------------------------------------------------------------------------------
 | Tool Version : Vivado v.2020.2 (win64) Build 3064766 Wed Nov 18 09:12:45 MST 2020
-| Date         : Sun Dec 13 21:48:56 2026
+| Date         : Mon Dec 14 21:20:06 2026
 | Host         : [redacted] running 64-bit major release  (build 9200)
 | Command      : report_utilization -hierarchical -file modules.rpt
 | Design       : cpu21_board_top
@@ -21,23 +21,25 @@ Table of Contents
 +---------------------+------------------------------+------------+------------+---------+------+------+--------+--------+------------+
 |       Instance      |            Module            | Total LUTs | Logic LUTs | LUTRAMs | SRLs |  FFs | RAMB36 | RAMB18 | DSP Blocks |
 +---------------------+------------------------------+------------+------------+---------+------+------+--------+--------+------------+
-| cpu21_board_top     |                        (top) |      12249 |      11048 |    1192 |    9 | 4095 |     64 |      1 |          2 |
-|   (cpu21_board_top) |                        (top) |       1256 |         63 |    1192 |    1 |   64 |     64 |      0 |          0 |
-|   g_ps2.u_kbd       |                cpu21_ps2_kbd |         40 |         40 |       0 |    0 |   34 |      0 |      0 |          0 |
-|   g_ps2.u_ps2       |              cpu21_ps2_mouse |         44 |         44 |       0 |    0 |   58 |      0 |      0 |          0 |
-|   u_audio           |                  cpu21_audio |        124 |        124 |       0 |    0 |   99 |      0 |      0 |          0 |
-|   u_cpu             | cpu21_riscv_redirect_int_bpb |       4207 |       4207 |       0 |    0 | 3450 |      0 |      0 |          0 |
-|     (u_cpu)         | cpu21_riscv_redirect_int_bpb |       1555 |       1555 |       0 |    0 |  703 |      0 |      0 |          0 |
-|     u_bpb           |                  cpu21_bpb_8 |        473 |        473 |       0 |    0 |  384 |      0 |      0 |          0 |
-|     u_irq_ctrl      |         cpu21_riscv_irq_ctrl |        406 |        406 |       0 |    0 |  345 |      0 |      0 |          0 |
-|     u_mmio          |                   cpu21_mmio |        448 |        448 |       0 |    0 |  657 |      0 |      0 |          0 |
-|     u_muldiv        |           cpu21_riscv_muldiv |        726 |        726 |       0 |    0 |  369 |      0 |      0 |          0 |
+| cpu21_board_top     |                        (top) |      12460 |      11259 |    1192 |    9 | 4192 |     80 |      1 |          2 |
+|   (cpu21_board_top) |                        (top) |       1256 |         63 |    1192 |    1 |   66 |     64 |      0 |          0 |
+|   g_ps2.u_kbd       |                cpu21_ps2_kbd |         33 |         33 |       0 |    0 |   34 |      0 |      0 |          0 |
+|   g_ps2.u_ps2       |              cpu21_ps2_mouse |         99 |         99 |       0 |    0 |   58 |      0 |      0 |          0 |
+|   u_audio           |                  cpu21_audio |        136 |        136 |       0 |    0 |  107 |      0 |      0 |          0 |
+|   u_cpu             | cpu21_riscv_redirect_int_bpb |       4260 |       4260 |       0 |    0 | 3443 |      0 |      0 |          0 |
+|     (u_cpu)         | cpu21_riscv_redirect_int_bpb |       1556 |       1556 |       0 |    0 |  696 |      0 |      0 |          0 |
+|     u_bpb           |                  cpu21_bpb_8 |        474 |        474 |       0 |    0 |  384 |      0 |      0 |          0 |
+|     u_irq_ctrl      |         cpu21_riscv_irq_ctrl |        407 |        407 |       0 |    0 |  345 |      0 |      0 |          0 |
+|     u_mmio          |                   cpu21_mmio |        506 |        506 |       0 |    0 |  657 |      0 |      0 |          0 |
+|     u_muldiv        |           cpu21_riscv_muldiv |        719 |        719 |       0 |    0 |  369 |      0 |      0 |          0 |
 |     u_regfile       |          cpu21_riscv_regfile |        609 |        609 |       0 |    0 |  992 |      0 |      0 |          0 |
-|   u_ptr             |                cpu21_pointer |         32 |         32 |       0 |    0 |   35 |      0 |      0 |          0 |
+|   u_mouse_scale     |            cpu21_mouse_scale |         29 |         29 |       0 |    0 |   20 |      0 |      0 |          0 |
+|   u_ptr             |                cpu21_pointer |         34 |         34 |       0 |    0 |   35 |      0 |      0 |          0 |
 |   u_seg7            |                   cpu21_seg7 |         31 |         31 |       0 |    0 |   38 |      0 |      0 |          0 |
-|   u_vga             |           cpu21_saolei_video |       6519 |       6511 |       0 |    8 |  317 |      0 |      1 |          2 |
-|     (u_vga)         |           cpu21_saolei_video |        388 |        380 |       0 |    8 |  106 |      0 |      0 |          2 |
-|     state           |            cpu21_pixel_state |       6135 |       6135 |       0 |    0 |  211 |      0 |      1 |          0 |
+|   u_sound           |             cpu21_game_sound |         76 |         76 |       0 |    0 |   74 |     16 |      0 |          0 |
+|   u_vga             |           cpu21_saolei_video |       6512 |       6504 |       0 |    8 |  317 |      0 |      1 |          2 |
+|     (u_vga)         |           cpu21_saolei_video |        387 |        379 |       0 |    8 |  106 |      0 |      0 |          2 |
+|     state           |            cpu21_pixel_state |       6130 |       6130 |       0 |    0 |  211 |      0 |      1 |          0 |
 +---------------------+------------------------------+------------+------------+---------+------+------+--------+--------+------------+
 * Note: The sum of lower-level cells may be larger than their parent cells total, due to cross-hierarchy LUT combining
 

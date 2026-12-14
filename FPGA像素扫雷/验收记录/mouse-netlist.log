@@ -1,0 +1,17 @@
+
+****** xsim v2020.2 (64-bit)
+  **** SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+  **** IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+    ** Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
+
+source xsim.dir/tb_mouse_scale/xsim_script.tcl
+# xsim {tb_mouse_scale} -autoloadwcfg -tclbatch {run.tcl}
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+source run.tcl
+## run all
+PASS mouse netlist vectors=84992
+$finish called at time : 3400320 ns : File "./fpga/sound14_mouse-netlist/tb_mouse_scale.v" Line 55
+run: Time (s): cpu = 00:00:00 ; elapsed = 00:00:07 . Memory (MB): peak = 916.730 ; gain = 0.000
+## quit
+INFO: [Common 17-206] Exiting xsim at Mon Dec 14 21:19:04 2026...

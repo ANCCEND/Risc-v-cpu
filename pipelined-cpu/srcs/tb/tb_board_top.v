@@ -39,6 +39,7 @@ module tb_board_top;
                         .btnr    (1'b0),
                         .sw_flag (1'b0),
                         .hid_sel (1'b0),
+                        .mouse_speed (2'b00),
                         .ps2_clk (1'b1),
                         .ps2_data(1'b1),
                         .an      (),

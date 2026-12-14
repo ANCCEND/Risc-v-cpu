@@ -12,7 +12,8 @@ module tb_saolei_video #(parameter HID_SEL=1'b1);
     cpu21_board_top #(.POINTER_SAMPLE_DIV(50)) dut (
         .clk100(clk100),.rst_n(rst_n),.irq_sw(3'b0),.go(keys[4]),
         .btnu(keys[3]),.btnd(keys[2]),.btnl(keys[1]),.btnr(keys[0]),
-        .sw_flag(flag),.hid_sel(HID_SEL),.ps2_clk(1'b1),.ps2_data(1'b1),
+        .sw_flag(flag),.hid_sel(HID_SEL),.mouse_speed(2'b00),.ps2_clk(1'b1),.ps2_data(1'b1),
+        .music_volume(2'b00),.effect_volume(2'b00),
         .vga_r(rgb[11:8]),.vga_g(rgb[7:4]),.vga_b(rgb[3:0]),.vga_hs(hs),.vga_vs(vs)
     );
 

@@ -1,0 +1,16 @@
+
+****** xsim v2020.2 (64-bit)
+  **** SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+  **** IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+    ** Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
+
+source xsim.dir/tb_game_sound/xsim_script.tcl
+# xsim {tb_game_sound} -autoloadwcfg -tclbatch {run.tcl}
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+source run.tcl
+## run all
+PASS 40960 PCM samples, negative flag count, cancellation, 16 gain pairs and PWM
+$finish called at time : 1802290 ns : File "./fpga/sound14_sound/tb_game_sound.v" Line 95
+## quit
+INFO: [Common 17-206] Exiting xsim at Mon Dec 14 21:16:32 2026...

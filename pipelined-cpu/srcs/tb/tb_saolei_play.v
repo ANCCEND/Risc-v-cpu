@@ -64,6 +64,7 @@ module tb_saolei_play;
                         .btnl    (btnl),
                         .btnr    (btnr),
                         .sw_flag (sw_flag),
+                        .mouse_speed (2'b00),
                         .led     (led),
                         .led_we  (led_we),
                         .an      (an),

@@ -35,6 +35,7 @@ set proj_name  "pipelined-cpu-saolei"
 set part_name  "xc7a100tcsg324-1"
 set use_pixel_vga 1
 set video_mem [list "$origin_dir/srcs/pixel/pixel_map.mem" \
+                    "$origin_dir/srcs/pixel/game_sound.mem" \
                     "$origin_dir/srcs/pixel/pixel_atlas.mem" \
                     "$origin_dir/srcs/pixel/pixel_palette.mem"]
 
@@ -46,6 +47,8 @@ set required [list \
   "$origin_dir/srcs/tb/tb_saolei.v"]
 if {$use_pixel_vga} {
   lappend required {*}$video_mem "$origin_dir/srcs/rtl/cpu21_pixel_state.v" \
+    "$origin_dir/srcs/rtl/cpu21_mouse_scale.v" \
+    "$origin_dir/srcs/rtl/cpu21_game_sound.v" \
     "$origin_dir/srcs/rtl/cpu21_saolei_video.v" "$origin_dir/srcs/tb/tb_saolei_video.v"
 }
 if {[llength [glob -nocomplain "$origin_dir/srcs/rtl/*.v"]] == 0} {

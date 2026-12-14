@@ -80,6 +80,9 @@ module cpu21_board_top #(
     input  wire        btnr,     // M17：光标右
     input  wire        sw_flag,  // R15：SW[3]，插旗模式（软件读 INPUT 寄存器）
     input  wire        hid_sel,  // V10：SW[15]，选 PS/2 设备（0 = 键盘，1 = 鼠标）
+    input  wire [ 1:0] mouse_speed, // {SW5, SW4}, used only by the pixel game
+    input  wire [ 1:0] music_volume,  // {SW7, SW6}
+    input  wire [ 1:0] effect_volume, // {SW9, SW8}
     output wire [15:0] led,      // LED[15:0]
     output wire        led_we,   // LED16_B：MMIO 写入指示
     // 七段数码管（共阳极：位选/段选都是低有效）
@@ -350,7 +353,21 @@ module cpu21_board_top #(
       .irq_current_level_o(irq_level)
   );
 
-  cpu21_audio #(.CLK_HZ(100000000 / CPU_DIV)) u_audio (
+`ifdef SAOLEI_PIXEL
+  localparam integer GAME_AUDIO = 1;
+  wire pcm_active;
+  wire [7:0] pcm_sample;
+  cpu21_game_sound #(.CLK_HZ(100000000 / CPU_DIV)) u_sound (
+      .clk(clk_cpu), .reset(reset), .level(level_irq),
+      .status_write(led_valid), .status(led_data), .new_click(audio_fx_trigger),
+      .active(pcm_active), .pcm(pcm_sample)
+  );
+`else
+  localparam integer GAME_AUDIO = 0;
+  wire pcm_active = 1'b0;
+  wire [7:0] pcm_sample = 8'd0;
+`endif
+  cpu21_audio #(.CLK_HZ(100000000 / CPU_DIV), .GAME_AUDIO(GAME_AUDIO)) u_audio (
       .clk(clk_cpu),
       .reset(reset),
       .ctrl_i(audio_ctrl),
@@ -358,6 +375,8 @@ module cpu21_board_top #(
       .fx_trigger_i(audio_fx_trigger),
       .fx_note_i(audio_fx_note),
       .fx_duration_ms_i(audio_fx_duration_ms),
+      .music_volume_i(music_volume), .effect_volume_i(effect_volume),
+      .pcm_active_i(pcm_active), .pcm_i(pcm_sample),
       .fx_busy_o(audio_fx_busy),
       .pwm_low_o(audio_pwm_low)
   );
@@ -602,14 +621,42 @@ module cpu21_board_top #(
   endgenerate
 
   // 3) 只放行 SW[15] 选中的那一路 PS/2 设备（另一个解码器虽然也在听，但事件被挡住）
-  wire m_valid = ps2_valid &  hid_sel;   // SW[15] = 1 -> PS/2 鼠标
+  wire mouse_packet = ps2_valid & hid_sel;
+`ifdef SAOLEI_ROM
+  // PS/2 reports button levels on every motion packet. The game ROM treats
+  // each asserted bit as a click, even across a transition to the result/menu.
+  // Remember the last complete report across scene changes. Release packets
+  // and ordinary motion keep their original format; held drags are ignored.
+  reg [1:0] mouse_down;
+  always @(posedge clk_cpu or posedge reset) begin
+    if (reset) mouse_down <= 2'b00;
+    else if (!hid_sel) mouse_down <= 2'b00;
+    else if (mouse_packet) mouse_down <= ps2_btn[1:0];
+  end
+  wire [1:0] mouse_press = ps2_btn[1:0] & ~mouse_down;
+  wire [4:0] mouse_buttons = {ps2_btn[4:2], mouse_press};
+  wire m_valid = mouse_packet && (ps2_btn[1:0] == 2'b00 || |mouse_press);
+`else
+  wire [4:0] mouse_buttons = ps2_btn;
+  wire m_valid = mouse_packet;
+`endif
   wire k_valid = kbd_valid & ~hid_sel;   // SW[15] = 0 -> PS/2 键盘
+`ifdef SAOLEI_PIXEL
+  wire [7:0] mouse_dx, mouse_dy;
+  cpu21_mouse_scale u_mouse_scale (
+      .clk(clk_cpu), .reset(reset), .speed(mouse_speed),
+      .enabled(hid_sel), .motion(m_valid && !ps2_btn[0] && !ps2_btn[1]),
+      .dx(ps2_dx), .dy(ps2_dy), .out_x(mouse_dx), .out_y(mouse_dy)
+  );
+`else
+  wire [7:0] mouse_dx = ps2_dx, mouse_dy = ps2_dy;
+`endif
 
   // 4) 合并：三个源相互独立，同一拍只会有一方产生事件；优先 PS/2
   assign ev_valid = m_valid | k_valid | ptr_valid;
-  assign ev_dx    = m_valid ? ps2_dx  : k_valid ? kbd_dx  : ptr_dx;
-  assign ev_dy    = m_valid ? ps2_dy  : k_valid ? kbd_dy  : ptr_dy;
-  assign ev_btn   = m_valid ? ps2_btn : k_valid ? kbd_btn : ptr_btn;
+  assign ev_dx    = m_valid ? mouse_dx : k_valid ? kbd_dx : ptr_dx;
+  assign ev_dy    = m_valid ? mouse_dy : k_valid ? kbd_dy : ptr_dy;
+  assign ev_btn   = m_valid ? mouse_buttons : k_valid ? kbd_btn : ptr_btn;
 
 endmodule
 

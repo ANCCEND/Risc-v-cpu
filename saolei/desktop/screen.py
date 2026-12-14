@@ -95,6 +95,17 @@ class Screen(QWidget):
         label(p, "RISC-V", 78, 30, 23, PAPER, True, family=MONO)
         rect(p, 174, 20, 2, 22, "46707a")
         label(p, "扫雷", 193, 30, 20, PAPER, True)
+        if hasattr(self, "sounds"):
+            for key, title_text, x in (("music", "音乐", w-614), ("effects", "音效", w-500)):
+                hot, _ = self.button(key, x, 11, 102, 40)
+                box(p, x, 11, 102, 40, "284855" if hot else INK, "597683", 1, 6)
+                label(p, title_text, x+12, 30, 15, PAPER, True)
+                n = self.sounds.levels[key]
+                if not self.sounds.clips or n == 0:
+                    label(p, "无声" if not self.sounds.clips else "静音", x+55, 30, 13, GOLD, True)
+                else:
+                    for i in range(3):
+                        rect(p, x+55+i*11, 34-i*6, 7, 8+i*6, "7ce0bd" if i<n else "46606c")
         state = "连接中" if not self.frame else "已连接"
         if self.error:
             state = "已断开"

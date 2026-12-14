@@ -13,8 +13,9 @@ module tb_saolei_audio;
   cpu21_board_top #(.POINTER_SAMPLE_DIV(50), .USE_PS2_MOUSE(0)) dut (
       .clk100(clk100), .rst_n(rst_n), .go(go), .irq_sw(3'b000),
       .btnu(1'b0), .btnd(1'b0), .btnl(1'b0), .btnr(1'b0),
-      .sw_flag(1'b0), .hid_sel(1'b0), .ps2_clk(1'b1), .ps2_data(1'b1),
-      .aud_pwm(aud_pwm), .aud_sd(aud_sd)
+      .sw_flag(1'b0), .hid_sel(1'b0), .mouse_speed(2'b00), .ps2_clk(1'b1), .ps2_data(1'b1),
+      .aud_pwm(aud_pwm), .aud_sd(aud_sd),
+      .music_volume(2'b00), .effect_volume(2'b00)
   );
 
   always @(posedge clk100) begin

@@ -1,0 +1,16 @@
+
+****** xsim v2020.2 (64-bit)
+  **** SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+  **** IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+    ** Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
+
+source xsim.dir/tb_audio_mmio/xsim_script.tcl
+# xsim {tb_audio_mmio} -autoloadwcfg -tclbatch {run.tcl}
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+source run.tcl
+## run all
+PASS audio MMIO, BGM C4 half=15267 cycles, FX C6 half=3820 cycles, PWM=256 cycles, FX timeout
+$finish called at time : 9002875 ns : File "./fpga/sound14_sound/tb_audio_mmio.v" Line 119
+## quit
+INFO: [Common 17-206] Exiting xsim at Mon Dec 14 21:16:43 2026...

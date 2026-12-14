@@ -13,6 +13,7 @@ from PyQt5.QtWidgets import QApplication
 
 from graphics import prepare_fonts
 from screen import Screen
+from sounds import Sounds
 from simulator import LEVELS, Session, Stopped
 from sprites import ROBOT, sprite
 
@@ -73,6 +74,7 @@ class Window(Screen):
     def __init__(self):
         super().__init__()
         self.resize(1280, 800)
+        self.sounds = Sounds(self)
         self.setWindowIcon(QIcon(QPixmap.fromImage(sprite(ROBOT).scaled(64, 64, Qt.KeepAspectRatio))))
         self.queue = deque()
         self.started = None
@@ -114,6 +116,7 @@ class Window(Screen):
         self.update()
 
     def fail(self, message):
+        self.sounds.stop()
         self.active = None
         self.waiting = None
         self.started = None
@@ -168,6 +171,7 @@ class Window(Screen):
     def received(self, command, frame):
         op = command[0]
         prev = self.frame
+        self.sounds.update(op, prev, frame)
         self.frame = frame
         self.raw = None
         self.active = None
@@ -232,7 +236,9 @@ class Window(Screen):
         self.update()
 
     def activate(self, key, button):
-        if key == "full":
+        if key in ("music", "effects"):
+            self.sounds.set_level(key, (self.sounds.levels[key] + 1) % 4)
+        elif key == "full":
             self.showNormal() if self.isFullScreen() else self.showFullScreen()
         elif key == "inspect" and not self.error:
             self.inspect = not self.inspect
@@ -279,6 +285,8 @@ class Window(Screen):
         self.setToolTip(
             {
                 "full": "全屏 / 退出全屏  F11",
+                "music": "背景音乐音量  B  ·  静音 / 低 / 中 / 高",
+                "effects": "交互音效音量  V  ·  静音 / 低 / 中 / 高",
                 "restart": "重新开始  R",
                 "inspect": "切换硬件面板  H",
                 "menu": "返回难度菜单  Esc",
@@ -319,7 +327,9 @@ class Window(Screen):
         enter = k in (Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space)
         if event.isAutoRepeat() and k not in arrows:
             return
-        if k == Qt.Key_F11:
+        if k in (Qt.Key_B, Qt.Key_V):
+            self.activate("music" if k == Qt.Key_B else "effects", 1)
+        elif k == Qt.Key_F11:
             self.activate("full", 1)
         elif k == Qt.Key_H:
             self.activate("inspect", 1)
@@ -357,6 +367,7 @@ class Window(Screen):
                     self.click_tile(c, r, 2 if k == Qt.Key_F else 1)
 
     def closeEvent(self, event):
+        self.sounds.stop()
         self.worker.stop()
         event.accept()
 
