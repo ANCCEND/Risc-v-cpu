@@ -6,6 +6,8 @@
 
 顶栏「音乐」和「音效」分别控制两路音量，快捷键为 B、V。每次切换一档，依次为中、高、静音、低。详见[音效说明](../audio/README.md)。
 
+[查看窗口示例](../../FPGA像素扫雷/桌面音量控制.png) · [游戏固件](../README.md) · [硬件版本](../../FPGA像素扫雷/使用说明.md)
+
 ## 怎么玩
 
 | 操作 | 鼠标 | 键盘 |
@@ -46,24 +48,24 @@
 - 鼠标指向的格子先转换为 40 × 30 网格中的位置。每格 8 个计数，长距离移动拆成有符号位移包。移动、按下和松开单独发送，避免固件先处理按钮而忽略位移。
 - 每包 3 个字节，每字节 11 位，使用奇校验与下降沿采样。仿真缩短了位传输间隔，仍逐位通过 `ps2_clk`、`ps2_data`，并选择 `hid_sel=1`。
 - `cpu21_ps2_mouse` 解码后，事件经 MMIO FIFO 触发 IRQ2。CPU 在 `0x200` 的中断入口处理事件，从 `0x1104` 读取数据。游戏关卡运行在 IRQ1 中，IRQ2 能嵌套进入。
-- 通过 CPU 返回事件轮询、FIFO 排空来判断何时读取显存。面板按交互刷新，空闲时 XSim 暂停。50 MHz 是 RTL 设计频率，不能用作电脑端的实际仿真速度。VGA 画面由显存与 RTL 字模还原。此窗口不播放板载 PWM 音频。
+- 通过 CPU 返回事件轮询、FIFO 排空来判断何时读取显存。面板按交互刷新，空闲时 XSim 暂停。50 MHz 是 RTL 设计频率，不能用作电脑端的实际仿真速度。VGA 画面由显存与 RTL 字模还原。窗口根据 XSim 返回的状态播放 [WAV 文件](../audio/README.md)，不采集板载 PWM。
 - 录制时可标注「Vivado XSim 板级 RTL 仿真」。这里验证的是数字电路行为，未验证外接鼠标的电气时序、真实 VGA 输出或硬件音频。
 
 ## 重新测试和排错
 
-在 `risc-v-cpu` 目录下用 PowerShell 执行以下命令。测试通过 Qt 离屏窗口发送鼠标与键盘事件，实际运行 XSim。
+在包含启动脚本的[仓库根目录](../../README.md)下用 PowerShell 执行以下命令。测试通过 Qt 离屏窗口发送鼠标与键盘事件，实际运行 XSim。
 
 ```powershell
 .\鼠标扫雷.cmd test
 ```
 
-还可以从命令行直接运行或保存截图。已有 `tb_saolei` 的中级通关显存时，加上 `--win-with <fb_13_after_sweep.txt 的路径>` 可复核全部 256 格。该文件只用于独立测试，桌面程序不加载它。
+还可以从命令行直接运行或保存截图。运行 `python -B pipelined-cpu/tools/verify_saolei.py` 会在打印的临时目录生成中级通关显存转储。已有该文件时，加上 `--win-with <fb_13_after_sweep.txt 的路径>` 可复核全部 256 格。该文件只用于独立测试，桌面程序不加载它。
 
 ```powershell
 python -B saolei/desktop/play.py
 python -B saolei/desktop/check_mouse.py --output demo_shots
 ```
 
-- 更换电脑时使用 Python 3.9+ 和 PyQt5 5.15。用环境变量 `CPU21_PYTHON` 指定 `python.exe`，用 `XILINX_VIVADO` 指定包含 `bin` 的 Vivado 安装目录。启动器也会探测本机的 `D:\Anaconda` 和 `D:\xlinx\Vivado\2020.2`。
+- 更换电脑时使用 Python 3.9+ 和 PyQt5 5.15。用环境变量 `CPU21_PYTHON` 指定 `python.exe`，用 `XILINX_VIVADO` 指定包含 `bin` 的 Vivado 安装目录。安装位置不同时按实际路径设置这两个变量。
 - Vivado 的仿真目录需要英文路径。默认使用系统临时目录，也可以将 `CPU21_WORK` 指向可写的英文目录。不同窗口有独立的运行目录，编译缓存按电路与 ROM 内容区分。发生错误时界面会提示日志路径。
 - 修改扫雷 C 程序后，先用现有 `saolei/tools/build.ps1` 更新 ROM。无需重建通用 Vivado 工程。

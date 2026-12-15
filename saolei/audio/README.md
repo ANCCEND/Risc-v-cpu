@@ -1,5 +1,7 @@
 # 像素扫雷声音
 
+[返回仓库首页](../../README.md) · [开发板使用说明](../../FPGA像素扫雷/使用说明.md) · [桌面版控制](../desktop/README.md) · [FPGA 仿真解码试听](../../FPGA像素扫雷/CustomBGM_FPGA试听.wav)
+
 ## 操作
 
 Nexys4 DDR 从 J8 音频口输出。将有源音箱或耳机音量先调低。背景音乐用 SW7、SW6，音效用 SW9、SW8。开为 1，关为 0。两组开关相互独立，游戏中即时生效。
@@ -23,21 +25,23 @@ Nexys4 DDR 从 J8 音频口输出。将有源音箱或耳机音量先调低。�
 
 ## 音效素材及许可
 
+表中“文件”列对应本目录内的 WAV。“原始文件”列记录下载时的名称，原始素材包与项目组提供的 MP4 不随仓库分发。
+
 以下五段交互音效来自两套 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) 素材，采用复古扫雷风格。未使用微软 Windows 扫雷原始录音。
 
 | 游戏事件 | 文件 | 原始文件 | 作者与来源 |
 | --- | --- | --- | --- |
-| 插旗 | flag.wav | sfx_coin_double7.wav | Juhani Junkala / SubspaceAudio，[512 Sound Effects](https://opengameart.org/content/512-sound-effects-8-bit-style) |
-| 拔旗 | unflag.wav | sfx_coin_single2.wav | 同上 |
-| 踩雷 | mine.wav | sfx_exp_short_hard12.wav | 同上 |
-| 胜利 | win.wav | jingles_NES12.ogg | Kenney，[85 Short Music Jingles](https://opengameart.org/content/85-short-music-jingles) |
-| 失败 | loss.wav | jingles_NES07.ogg | 同上 |
+| 插旗 | [flag.wav](flag.wav) | sfx_coin_double7.wav | Juhani Junkala / SubspaceAudio，[512 Sound Effects](https://opengameart.org/content/512-sound-effects-8-bit-style) |
+| 拔旗 | [unflag.wav](unflag.wav) | sfx_coin_single2.wav | 同上 |
+| 踩雷 | [mine.wav](mine.wav) | sfx_exp_short_hard12.wav | 同上 |
+| 胜利 | [win.wav](win.wav) | jingles_NES12.ogg | Kenney，[85 Short Music Jingles](https://opengameart.org/content/85-short-music-jingles) |
+| 失败 | [loss.wav](loss.wav) | jingles_NES07.ogg | 同上 |
 
 五个源片段已转成 16 kHz 单声道，去除低频偏移，裁剪静音并调整峰值。open.wav、select.wav 对应普通点击和菜单提示。defeat.wav 按 FPGA 顺序拼接踩雷和失败两段。
 
 ## 重建与验证
 
-在工程根目录执行 `python -B saolei/audio/pack.py` 重新生成游戏采样 ROM 和桌面辅助 WAV。附加 `--check` 可只校验 ROM。采样 ROM 含 40,960 个有符号 8 位样本，板级时钟为 50 MHz 时每 3,125 拍播放一个。踩雷播放爆炸声，512 毫秒后切换到失败提示。提前返回菜单会中止上一局的音效。
+从包含 `鼠标扫雷.cmd` 的仓库根目录执行 `python -B saolei/audio/pack.py` 重新生成游戏采样 ROM 和桌面辅助 WAV。附加 `--check` 可只校验 ROM。采样 ROM 含 40,960 个有符号 8 位样本，板级时钟为 50 MHz 时每 3,125 拍播放一个。踩雷播放爆炸声，512 毫秒后切换到失败提示。提前返回菜单会中止上一局的音效。
 
 板级电路监听游戏通过 MMIO 写出的剩余雷数和结算状态，首次写入只初始化计数。剩余雷数减一触发插旗，加一触发拔旗。胜利码 0xF00D 和失败码 0xDEAD 直接选择不同片段。音乐和音效在混合前分别调节振幅。两路静音后 PWM 保持在中点，音量切换不改变游戏逻辑。
 
