@@ -1,7 +1,7 @@
 Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
 ------------------------------------------------------------------------------------
 | Tool Version : Vivado v.2020.2 (win64) Build 3064766 Wed Nov 18 09:12:45 MST 2020
-| Date         : Mon Dec 14 21:20:51 2026
+| Date         : Mon Dec 14 21:56:48 2026
 | Host         : [redacted] running 64-bit major release  (build 9200)
 | Command      : report_utilization -hierarchical -file modules.rpt
 | Design       : cpu21_board_top
@@ -21,14 +21,14 @@ Table of Contents
 +------------------------------------------------------------------------------------+------------------------------------------------------+------------+------------+---------+------+------+--------+--------+------------+
 |                                      Instance                                      |                        Module                        | Total LUTs | Logic LUTs | LUTRAMs | SRLs |  FFs | RAMB36 | RAMB18 | DSP Blocks |
 +------------------------------------------------------------------------------------+------------------------------------------------------+------------+------------+---------+------+------+--------+--------+------------+
-| cpu21_board_top                                                                    |                                                (top) |      13434 |      12211 |    1214 |    9 | 6057 |     80 |      1 |          2 |
-|   (cpu21_board_top)                                                                |                                                (top) |       1255 |         64 |    1190 |    1 |  194 |     64 |      0 |          0 |
+| cpu21_board_top                                                                    |                                                (top) |      13488 |      12277 |    1202 |    9 | 6115 |    113 |      1 |          2 |
+|   (cpu21_board_top)                                                                |                                                (top) |       1248 |         69 |    1178 |    1 |  194 |     64 |      0 |          0 |
 |   dbg_hub                                                                          |                                              dbg_hub |        449 |        425 |      24 |    0 |  741 |      0 |      0 |          0 |
 |     (dbg_hub)                                                                      |                                              dbg_hub |          0 |          0 |       0 |    0 |    0 |      0 |      0 |          0 |
 |     inst                                                                           |                           dbg_hub_xsdbm_v3_0_0_xsdbm |        449 |        425 |      24 |    0 |  741 |      0 |      0 |          0 |
 |       BSCANID.u_xsdbm_id                                                           |                        dbg_hub_xsdbm_v3_0_0_xsdbm_id |        449 |        425 |      24 |    0 |  741 |      0 |      0 |          0 |
 |         (BSCANID.u_xsdbm_id)                                                       |                        dbg_hub_xsdbm_v3_0_0_xsdbm_id |         35 |         35 |       0 |    0 |   34 |      0 |      0 |          0 |
-|         CORE_XSDB.UUT_MASTER                                                       |                       dbg_hub_xsdbm_v3_0_0_icon2xsdb |        272 |        248 |      24 |    0 |  554 |      0 |      0 |          0 |
+|         CORE_XSDB.UUT_MASTER                                                       |                       dbg_hub_xsdbm_v3_0_0_icon2xsdb |        273 |        249 |      24 |    0 |  554 |      0 |      0 |          0 |
 |           U_ICON_INTERFACE                                                         |                              dbg_hub_xsdbm_v3_0_0_if |        163 |        139 |      24 |    0 |  450 |      0 |      0 |          0 |
 |             (U_ICON_INTERFACE)                                                     |                              dbg_hub_xsdbm_v3_0_0_if |          6 |          6 |       0 |    0 |   15 |      0 |      0 |          0 |
 |             U_CMD1                                                                 |                         dbg_hub_xsdbm_v3_0_0_ctl_reg |          2 |          2 |       0 |    0 |   10 |      0 |      0 |          0 |
@@ -105,8 +105,8 @@ Table of Contents
 |             U_STATIC_STATUS                                                        |                dbg_hub_xsdbm_v3_0_0_if_static_status |          9 |          9 |       0 |    0 |    7 |      0 |      0 |          0 |
 |           U_XSDB_ADDRESS_CONTROLLER                                                |                        dbg_hub_xsdbm_v3_0_0_addr_ctl |         18 |         18 |       0 |    0 |   19 |      0 |      0 |          0 |
 |           U_XSDB_BURST_WD_LEN_CONTROLLER                                           |                 dbg_hub_xsdbm_v3_0_0_burst_wdlen_ctl |         23 |         23 |       0 |    0 |   20 |      0 |      0 |          0 |
-|           U_XSDB_BUS_CONTROLLER                                                    |                         dbg_hub_xsdbm_v3_0_0_bus_ctl |         69 |         69 |       0 |    0 |   48 |      0 |      0 |          0 |
-|             (U_XSDB_BUS_CONTROLLER)                                                |                         dbg_hub_xsdbm_v3_0_0_bus_ctl |         11 |         11 |       0 |    0 |   37 |      0 |      0 |          0 |
+|           U_XSDB_BUS_CONTROLLER                                                    |                         dbg_hub_xsdbm_v3_0_0_bus_ctl |         70 |         70 |       0 |    0 |   48 |      0 |      0 |          0 |
+|             (U_XSDB_BUS_CONTROLLER)                                                |                         dbg_hub_xsdbm_v3_0_0_bus_ctl |         12 |         12 |       0 |    0 |   37 |      0 |      0 |          0 |
 |             U_RD_ABORT_FLAG                                                        |     dbg_hub_xsdbm_v3_0_0_bus_ctl_flg__parameterized0 |          7 |          7 |       0 |    0 |    1 |      0 |      0 |          0 |
 |             U_RD_REQ_FLAG                                                          |                     dbg_hub_xsdbm_v3_0_0_bus_ctl_flg |          6 |          6 |       0 |    0 |    2 |      0 |      0 |          0 |
 |             U_TIMER                                                                |                     dbg_hub_xsdbm_v3_0_0_bus_ctl_cnt |         47 |         47 |       0 |    0 |    8 |      0 |      0 |          0 |
@@ -117,15 +117,16 @@ Table of Contents
 |           U_STAT                                                                   |                            dbg_hub_xsdbm_v3_0_0_stat |          5 |          5 |       0 |    0 |    7 |      0 |      0 |          0 |
 |           U_SYNC                                                                   |                            dbg_hub_xsdbm_v3_0_0_sync |          3 |          3 |       0 |    0 |    8 |      0 |      0 |          0 |
 |         SWITCH_N_EXT_BSCAN.bscan_inst                                              |                           dbg_hub_ltlib_v1_0_0_bscan |          0 |          0 |       0 |    0 |    0 |      0 |      0 |          0 |
-|         SWITCH_N_EXT_BSCAN.bscan_switch                                            |                    dbg_hub_xsdbm_v3_0_0_bscan_switch |        125 |        125 |       0 |    0 |  125 |      0 |      0 |          0 |
+|         SWITCH_N_EXT_BSCAN.bscan_switch                                            |                    dbg_hub_xsdbm_v3_0_0_bscan_switch |        124 |        124 |       0 |    0 |  125 |      0 |      0 |          0 |
 |   g_ps2.u_kbd                                                                      |                                        cpu21_ps2_kbd |         33 |         33 |       0 |    0 |   34 |      0 |      0 |          0 |
 |   g_ps2.u_ps2                                                                      |                                      cpu21_ps2_mouse |         99 |         99 |       0 |    0 |   58 |      0 |      0 |          0 |
-|   u_audio                                                                          |                                          cpu21_audio |        136 |        136 |       0 |    0 |  107 |      0 |      0 |          0 |
-|   u_cpu                                                                            |                         cpu21_riscv_redirect_int_bpb |       4260 |       4260 |       0 |    0 | 3434 |      0 |      0 |          0 |
-|     (u_cpu)                                                                        |                         cpu21_riscv_redirect_int_bpb |       1557 |       1557 |       0 |    0 |  687 |      0 |      0 |          0 |
-|     u_bpb                                                                          |                                          cpu21_bpb_8 |        473 |        473 |       0 |    0 |  384 |      0 |      0 |          0 |
+|   u_audio                                                                          |                                          cpu21_audio |         91 |         91 |       0 |    0 |   78 |      0 |      0 |          0 |
+|   u_bgm                                                                            |                                            cpu21_bgm |        127 |        127 |       0 |    0 |   85 |     33 |      0 |          0 |
+|   u_cpu                                                                            |                         cpu21_riscv_redirect_int_bpb |       4254 |       4254 |       0 |    0 | 3439 |      0 |      0 |          0 |
+|     (u_cpu)                                                                        |                         cpu21_riscv_redirect_int_bpb |       1556 |       1556 |       0 |    0 |  692 |      0 |      0 |          0 |
+|     u_bpb                                                                          |                                          cpu21_bpb_8 |        472 |        472 |       0 |    0 |  384 |      0 |      0 |          0 |
 |     u_irq_ctrl                                                                     |                                 cpu21_riscv_irq_ctrl |        406 |        406 |       0 |    0 |  345 |      0 |      0 |          0 |
-|     u_mmio                                                                         |                                           cpu21_mmio |        506 |        506 |       0 |    0 |  657 |      0 |      0 |          0 |
+|     u_mmio                                                                         |                                           cpu21_mmio |        503 |        503 |       0 |    0 |  657 |      0 |      0 |          0 |
 |     u_muldiv                                                                       |                                   cpu21_riscv_muldiv |        719 |        719 |       0 |    0 |  369 |      0 |      0 |          0 |
 |     u_regfile                                                                      |                                  cpu21_riscv_regfile |        609 |        609 |       0 |    0 |  992 |      0 |      0 |          0 |
 |   u_mouse_scale                                                                    |                                    cpu21_mouse_scale |         29 |         29 |       0 |    0 |   20 |      0 |      0 |          0 |
@@ -141,10 +142,10 @@ Table of Contents
 |       U_XSDB_SLAVE                                                                 |                                   xsdbs_v1_0_2_xsdbs |         77 |         77 |       0 |    0 |  161 |      0 |      0 |          0 |
 |   u_ptr                                                                            |                                        cpu21_pointer |         39 |         39 |       0 |    0 |   35 |      0 |      0 |          0 |
 |   u_seg7                                                                           |                                           cpu21_seg7 |         31 |         31 |       0 |    0 |   38 |      0 |      0 |          0 |
-|   u_sound                                                                          |                                     cpu21_game_sound |         76 |         76 |       0 |    0 |   74 |     16 |      0 |          0 |
-|   u_vga                                                                            |                                   cpu21_saolei_video |       6551 |       6543 |       0 |    8 |  408 |      0 |      1 |          2 |
-|     (u_vga)                                                                        |                                   cpu21_saolei_video |        405 |        397 |       0 |    8 |  199 |      0 |      0 |          2 |
-|     state                                                                          |                                    cpu21_pixel_state |       6150 |       6150 |       0 |    0 |  209 |      0 |      1 |          0 |
+|   u_sound                                                                          |                                     cpu21_game_sound |         72 |         72 |       0 |    0 |   74 |     16 |      0 |          0 |
+|   u_vga                                                                            |                                   cpu21_saolei_video |       6543 |       6535 |       0 |    8 |  405 |      0 |      1 |          2 |
+|     (u_vga)                                                                        |                                   cpu21_saolei_video |        404 |        396 |       0 |    8 |  199 |      0 |      0 |          2 |
+|     state                                                                          |                                    cpu21_pixel_state |       6144 |       6144 |       0 |    0 |  206 |      0 |      1 |          0 |
 +------------------------------------------------------------------------------------+------------------------------------------------------+------------+------------+---------+------+------+--------+--------+------------+
 * Note: The sum of lower-level cells may be larger than their parent cells total, due to cross-hierarchy LUT combining
 

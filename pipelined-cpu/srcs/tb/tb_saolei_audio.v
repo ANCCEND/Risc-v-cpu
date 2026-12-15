@@ -9,6 +9,10 @@ module tb_saolei_audio;
   reg rst_n = 1'b0, go = 1'b0;
   wire aud_pwm, aud_sd;
   reg saw_select = 1'b0, saw_pwm_low = 1'b0, saw_pwm_release = 1'b0;
+  reg heard_music=0;
+  always @(posedge dut.clk_cpu)
+    if (aud_sd && dut.music_sample!=0 && dut.u_audio.mixed_sample!=128)
+        heard_music<=1;
 
   cpu21_board_top #(.POINTER_SAMPLE_DIV(50), .USE_PS2_MOUSE(0)) dut (
       .clk100(clk100), .rst_n(rst_n), .go(go), .irq_sw(3'b000),
@@ -42,6 +46,10 @@ module tb_saolei_audio;
     #30000;
     go = 1'b0;
     #500000;
+    if (!heard_music || (dut.u_bgm.track[0][31] ?
+        (dut.u_bgm.pos<46 || dut.u_bgm.pos>48) : (dut.u_bgm.pos<25 || dut.u_bgm.pos>28))) begin
+      $display("FAIL music output or sample cadence %d",dut.u_bgm.pos); $finish;
+    end
     if (!saw_select) begin
       $display("FAIL no menu selection effect from compiled ROM");
       $finish;

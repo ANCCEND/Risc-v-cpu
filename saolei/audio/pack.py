@@ -38,19 +38,19 @@ def write_wav(path, samples):
 def desktop(data):
     pcm = [v * 256 for v in array("b", bytes.fromhex(data.decode("ascii")))]
     write_wav(HERE / "defeat.wav", pcm[19456:])
-    # Same eight-note sequence as audio_tick in saolei.c, 12 frames per note.
+    # music.wav is the source loop for both players. Never overwrite it here.
     def tone(hz, length, gain):
         for i in range(length):
             phase = 2 * math.pi * hz * i / 16000
             env = min(1, i / 64, (length - 1 - i) / 170) * (1 - 0.5 * i / length)
             yield round(gain * env * (math.sin(phase) + 0.2 * math.sin(3 * phase)))
-    write_wav(HERE / "music.wav", (s for hz in (262, 330, 392, 523, 440, 392, 330, 294)
-                                   for s in tone(hz, 3226, 8500)))
     write_wav(HERE / "open.wav", tone(1047, 560, 9000))
     write_wav(HERE / "select.wav", tone(659, 1440, 9000))
 
 
 if __name__ == "__main__":
+    from bgm import build_music
+    build_music("--check" in sys.argv)
     data = build()
     if "--check" in sys.argv:
         if ROM.read_bytes() != data:

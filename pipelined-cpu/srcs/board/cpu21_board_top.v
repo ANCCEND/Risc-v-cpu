@@ -355,6 +355,10 @@ module cpu21_board_top #(
 
 `ifdef SAOLEI_PIXEL
   localparam integer GAME_AUDIO = 1;
+  wire signed [5:0] music_sample;
+  cpu21_bgm #(.CLK_HZ(100000000 / CPU_DIV)) u_bgm (
+      .clk(clk_cpu), .reset(reset), .sample_o(music_sample)
+  );
   wire pcm_active;
   wire [7:0] pcm_sample;
   cpu21_game_sound #(.CLK_HZ(100000000 / CPU_DIV)) u_sound (
@@ -364,6 +368,7 @@ module cpu21_board_top #(
   );
 `else
   localparam integer GAME_AUDIO = 0;
+  wire signed [5:0] music_sample = 6'sd0;
   wire pcm_active = 1'b0;
   wire [7:0] pcm_sample = 8'd0;
 `endif
@@ -372,6 +377,7 @@ module cpu21_board_top #(
       .reset(reset),
       .ctrl_i(audio_ctrl),
       .bg_note_i(audio_bg_note),
+      .music_i(music_sample),
       .fx_trigger_i(audio_fx_trigger),
       .fx_note_i(audio_fx_note),
       .fx_duration_ms_i(audio_fx_duration_ms),

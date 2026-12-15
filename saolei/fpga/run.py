@@ -66,7 +66,7 @@ def main():
             if line.startswith(("PIXEL_TIMING ", "PASS_PIXEL_BUILD ")):
                 print(line)
     elif args.action == "sound":
-        benches = ["tb_game_sound", "tb_audio_mmio", "tb_saolei_audio"]
+        benches = ["tb_bgm", "tb_game_sound", "tb_audio_mmio", "tb_saolei_audio"]
         for name in benches:
             shutil.copy2(SRCS / "tb" / (name + ".v"), work)
         rtl = sorted("rtl/" + f.name for f in (work / "rtl").glob("*.v"))
@@ -80,6 +80,11 @@ def main():
             (work / (name + ".log")).write_text(log, encoding="utf8")
             if "PASS " not in log:
                 raise RuntimeError(log[-1600:])
+            if name == "tb_bgm":
+                import sys
+                sys.path.insert(0, str(HERE.parent / "audio"))
+                from bgm import check_capture
+                check_capture(work)
             print("\n".join(line for line in log.splitlines() if line.startswith("PASS ")))
     elif args.action == "mouse":
         shutil.copy2(SRCS / "tb/tb_saolei_mouse.v", work)

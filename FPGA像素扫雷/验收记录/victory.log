@@ -14,7 +14,7 @@ FRAME easy21.rgb SCENE=3 REM=010 OPEN=021 XY=15,10 SIG=510ec4ba LED=0000000a
 FRAME easy62.rgb SCENE=3 REM=010 OPEN=062 XY=23,18 SIG=18fb1db2 LED=0000000a
 FRAME win.rgb SCENE=3 REM=000 OPEN=071 XY=21,10 SIG=fa718172 LED=0000f00d
 PASS 3 complete VGA frames and easy victory
-$finish called at time : 67202256 ns : File "./fpga/sound14_victory/tb_saolei_video.v" Line 132
-run: Time (s): cpu = 00:00:00 ; elapsed = 00:01:02 . Memory (MB): peak = 917.293 ; gain = 0.000
+$finish called at time : 67202256 ns : File "./usr_victory/tb_saolei_video.v" Line 132
+run: Time (s): cpu = 00:00:00 ; elapsed = 00:01:00 . Memory (MB): peak = 917.312 ; gain = 0.000
 ## quit
-INFO: [Common 17-206] Exiting xsim at Mon Dec 14 21:17:11 2026...
+INFO: [Common 17-206] Exiting xsim at Mon Dec 14 21:52:53 2026...

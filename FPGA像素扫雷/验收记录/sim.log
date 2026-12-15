@@ -19,7 +19,7 @@ FRAME easy_menu.rgb SCENE=0 REM=000 OPEN=000 XY=19,20 SIG=ac2f3745 LED=00000001
 FRAME easy.rgb SCENE=3 REM=010 OPEN=000 XY=19,14 SIG=8f96167e LED=0000000a
 FRAME hard.rgb SCENE=5 REM=099 OPEN=000 XY=20,15 SIG=f9174079 LED=00000063
 PASS 8 complete VGA frames and firmware interaction
-$finish called at time : 151202256 ns : File "./fpga/sound14_sim/tb_saolei_video.v" Line 202
-run: Time (s): cpu = 00:00:00 ; elapsed = 00:02:09 . Memory (MB): peak = 917.133 ; gain = 0.000
+$finish called at time : 151202256 ns : File "./usr_sim/tb_saolei_video.v" Line 202
+run: Time (s): cpu = 00:00:00 ; elapsed = 00:02:09 . Memory (MB): peak = 917.121 ; gain = 0.000
 ## quit
-INFO: [Common 17-206] Exiting xsim at Mon Dec 14 21:18:17 2026...
+INFO: [Common 17-206] Exiting xsim at Mon Dec 14 21:53:54 2026...

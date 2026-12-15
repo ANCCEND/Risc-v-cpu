@@ -23,7 +23,7 @@ PASS difficulty, start and return arrow
 PASS protected tile, reveal, win and return held_clicks=80
 PASS audio events flag=          6 unflag=          6 win=          1 mine=          1
 PASS mouse button regression
-$finish called at time : 18494135 ns : File "./fpga/sound14_final/tb_saolei_mouse.v" Line 376
-run: Time (s): cpu = 00:00:00 ; elapsed = 00:00:17 . Memory (MB): peak = 917.219 ; gain = 0.000
+$finish called at time : 18494135 ns : File "./usr_mouse/tb_saolei_mouse.v" Line 376
+run: Time (s): cpu = 00:00:00 ; elapsed = 00:00:15 . Memory (MB): peak = 917.188 ; gain = 0.000
 ## quit
-INFO: [Common 17-206] Exiting xsim at Mon Dec 14 21:16:19 2026...
+INFO: [Common 17-206] Exiting xsim at Mon Dec 14 21:52:12 2026...

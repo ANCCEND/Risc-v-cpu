@@ -19,7 +19,7 @@ PS/2 接收器依赖板载 USB HID 桥输出兼容数据。右上角表示当前
 
 ## 音量与交互音效
 
-J8 音频口输出背景音乐和游戏音效。按高位到低位，音乐用 SW7、SW6，音效用 SW9、SW8。每组均为 00 中、01 低、10 高、11 静音。插旗、拔旗、爆炸、失败和胜利使用独立采样，踩雷后顺序播放爆炸与失败音。详见[音频设置与素材出处](../audio/README.md)。
+J8 音频口循环播放项目组提供的音乐片段，并混合游戏音效。按高位到低位，音乐用 SW7、SW6，音效用 SW9、SW8。每组均为 00 中、01 低、10 高、11 静音。插旗、拔旗、爆炸、失败和胜利使用独立采样，踩雷后顺序播放爆炸与失败音。详见[音频设置与素材出处](../audio/README.md)。
 
 ## 鼠标点击
 
@@ -67,7 +67,7 @@ python -B saolei/fpga/run.py build --vio
 
 第一个命令生成独立运行版，第二个增加实验用 VIO。两者均执行综合、优化、布局、布线和时序检查。标准版不含远程按键接口。带 VIO 版包含同次构建的 `saolei.bit` 和 `saolei.ltx`，请配套使用。
 
-在 Vivado 中使用项目方式时，建议将所需工程解压到英文路径中的新目录，在 `pipelined-cpu` 下执行 `source -encoding utf-8 create_project_saolei.tcl`。这个工程模板默认清理其同名旧工程生成物，请先保存已有工程。它已添加 [四份图像与声音 mem 文件](../../pipelined-cpu/srcs/pixel) 并定义 `SAOLEI_ROM` 和 `SAOLEI_PIXEL`。只定义前者可用原始字符显示。通用 `create_project.tcl` 默认程序并非扫雷。
+在 Vivado 中使用项目方式时，建议将所需工程解压到英文路径中的新目录，在 `pipelined-cpu` 下执行 `source -encoding utf-8 create_project_saolei.tcl`。这个工程模板默认清理其同名旧工程生成物，请先保存已有工程。它已添加 [六份图像与声音 mem 文件](../../pipelined-cpu/srcs/pixel) 并定义 `SAOLEI_ROM` 和 `SAOLEI_PIXEL`。只定义前者可用原始字符显示。通用 `create_project.tcl` 默认程序并非扫雷。
 
 板上的美术资源由 `make_art.py` 离线生成。已有 mem 文件齐全时无需执行。修改素材后可用含 PyQt5 和微软雅黑字体的 Windows Python 执行 `python -B saolei/fpga/make_art.py`。资源变化会改变画面签名，需同步更新实验用的对照值。
 

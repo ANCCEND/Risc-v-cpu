@@ -13,11 +13,12 @@ module tb_game_sound;
     reg [7:0] expected[0:40959];
     reg [1:0] bg=0, fx=0;
     reg [7:0] probe=0;
+    reg signed [5:0] song=0;
     wire pwm, busy;
     cpu21_audio #(.CLK_HZ(8000000),.GAME_AUDIO(1)) mixer(
         .clk(clk),.reset(reset),.ctrl_i(32'd1),.bg_note_i(8'd1),
         .fx_trigger_i(1'b0),.fx_note_i(8'd0),.fx_duration_ms_i(8'd0),
-        .pcm_active_i(1'b1),.pcm_i(probe),.music_volume_i(bg),.effect_volume_i(fx),
+        .music_i(song),.pcm_active_i(1'b1),.pcm_i(probe),.music_volume_i(bg),.effect_volume_i(fx),
         .pwm_low_o(pwm),.fx_busy_o(busy));
 
     task write_status;
@@ -72,16 +73,17 @@ module tb_game_sound;
         for (b=0;b<4;b=b+1) for (f=0;f<4;f=f+1) begin
             bg=b; fx=f;
             case (b)
-              0: music=10; 1: music=4; 2: music=20; 3: music=0;
+              0: music=10; 1: music=5; 2: music=20; 3: music=0;
             endcase
             case (f)
               0: effect=32; 1: effect=16; 2: effect=64; 3: effect=0;
             endcase
             for (polarity=-1;polarity<=1;polarity=polarity+2) begin
                 probe=64*polarity;
+                song=-20*polarity;
                 repeat (5) @(negedge clk);
                 while (mixer.pwm_count_q!=1) @(negedge clk);
-                duty=128+(mixer.bg_wave_q ? music : -music)+effect*polarity;
+                duty=128+(effect-music)*polarity;
                 if (mixer.pwm_sample_q!==duty[7:0] || !busy) begin
                     $display("FAIL gains bg=%d fx=%d expected=%d got=%d",b,f,duty,mixer.pwm_sample_q); $finish;
                 end

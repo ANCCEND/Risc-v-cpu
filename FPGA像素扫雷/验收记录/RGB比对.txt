@@ -5,6 +5,6 @@ normal        XSim+HUD=C5A99DFB  FPGA=C5A99DFB  time=0000
 hard          XSim+HUD=F9174079  FPGA=F9174079  time=0000
 menu          XSim+HUD=4462E5EA  FPGA=4462E5EA  time=0000
 easy21        XSim+HUD=532E2496  FPGA=532E2496  time=0003
-easy62        XSim+HUD=C16353F9  FPGA=C16353F9  time=0005
-win           XSim+HUD=7F335A8C  FPGA=7F335A8C  time=0009
+easy62        XSim+HUD=A3A07C1C  FPGA=A3A07C1C  time=0004
+win           XSim+HUD=5D59C593  FPGA=5D59C593  time=0008
 PASS 9 FPGA vs XSim RGB checks

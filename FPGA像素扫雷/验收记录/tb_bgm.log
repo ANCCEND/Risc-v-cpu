@@ -1,0 +1,16 @@
+
+****** xsim v2020.2 (64-bit)
+  **** SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+  **** IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+    ** Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
+
+source xsim.dir/tb_bgm/xsim_script.tcl
+# xsim {tb_bgm} -autoloadwcfg -tclbatch {run.tcl}
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+source run.tcl
+## run all
+PASS two hardware decoder loops length=257813 clocks=4
+$finish called at time : 20625120 ns : File "./usr_sound/tb_bgm.v" Line 30
+## quit
+INFO: [Common 17-206] Exiting xsim at Mon Dec 14 21:51:41 2026...

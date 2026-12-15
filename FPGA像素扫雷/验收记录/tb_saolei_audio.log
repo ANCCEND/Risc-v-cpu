@@ -11,6 +11,6 @@ Time resolution is 1 ps
 source run.tcl
 ## run all
 PASS compiled saolei ROM enables BGM and triggers menu selection effect
-$finish called at time : 2532 us : File "./fpga/sound14_sound/tb_saolei_audio.v" Line 50
+$finish called at time : 2532 us : File "./usr_sound/tb_saolei_audio.v" Line 58
 ## quit
-INFO: [Common 17-206] Exiting xsim at Mon Dec 14 21:17:03 2026...
+INFO: [Common 17-206] Exiting xsim at Mon Dec 14 21:52:21 2026...

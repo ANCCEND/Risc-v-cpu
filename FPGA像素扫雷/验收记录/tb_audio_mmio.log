@@ -11,6 +11,6 @@ Time resolution is 1 ps
 source run.tcl
 ## run all
 PASS audio MMIO, BGM C4 half=15267 cycles, FX C6 half=3820 cycles, PWM=256 cycles, FX timeout
-$finish called at time : 9002875 ns : File "./fpga/sound14_sound/tb_audio_mmio.v" Line 119
+$finish called at time : 9002875 ns : File "./usr_sound/tb_audio_mmio.v" Line 119
 ## quit
-INFO: [Common 17-206] Exiting xsim at Mon Dec 14 21:16:43 2026...
+INFO: [Common 17-206] Exiting xsim at Mon Dec 14 21:52:03 2026...

@@ -11,6 +11,6 @@ Time resolution is 1 ps
 source run.tcl
 ## run all
 PASS 40960 PCM samples, negative flag count, cancellation, 16 gain pairs and PWM
-$finish called at time : 1802290 ns : File "./fpga/sound14_sound/tb_game_sound.v" Line 95
+$finish called at time : 1802290 ns : File "./usr_sound/tb_game_sound.v" Line 97
 ## quit
-INFO: [Common 17-206] Exiting xsim at Mon Dec 14 21:16:32 2026...
+INFO: [Common 17-206] Exiting xsim at Mon Dec 14 21:51:52 2026...
